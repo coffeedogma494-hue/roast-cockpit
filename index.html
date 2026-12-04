@@ -89,13 +89,17 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base font-bold tracking-tight">ROAST COCKPIT</h1>
-            <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2</span>
+            <span id="appVersionBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.1</span>
             <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
               <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
               <span id="modeText">대기 (OFF)</span>
             </span>
+            <span id="headerSensorPill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-medium">
+              <span id="headerSensorDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
+              <span id="headerSensorText">시뮬레이터</span>
+            </span>
           </div>
-          <p class="text-xs text-[var(--muted-foreground)] truncate">Artisan 모드(수집 ON ↔ 기록 REC) · 자동감지(투입/TP/DE/배출) · AUC · 크로스헤어</p>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">Artisan 모드(수집 ON ↔ 기록 REC) · Phidget 1048 WS 브릿지 · 자동감지 · AUC · 크로스헤어</p>
         </div>
       </div>
 
@@ -169,6 +173,81 @@
 
     <!-- ==================== TAB 1: LIVE COCKPIT ==================== -->
     <section id="tab-cockpit" class="space-y-3.5">
+
+      <!-- Phidget 1048 Sensor Bridge Strip -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-bold text-[var(--foreground)]">센서 소스</span>
+            <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden">
+              <button id="btnSourceSim" type="button" class="px-2.5 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">🧪 시뮬레이터</button>
+              <button id="btnSourceWS" type="button" class="px-2.5 py-1 font-semibold bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]">🔌 Phidget 1048 (WS)</button>
+            </div>
+            <span id="bridgeStatusBadge" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] font-medium">
+              <span id="bridgeStatusDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
+              <span id="bridgeStatusText">시뮬레이터 모드</span>
+            </span>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="bridgeRawChannels" class="font-mono tabular-nums text-[var(--muted-foreground)]">CH0: - · CH1: -</span>
+            <button id="btnToggleBridgeSettings" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">
+              ⚙️ 채널/보정
+            </button>
+          </div>
+        </div>
+
+        <div id="bridgeConfigPanel" class="hidden pt-2 border-t border-[var(--border)] flex flex-wrap items-end gap-2.5">
+          <label class="space-y-1">
+            <span class="text-[11px] text-[var(--muted-foreground)] block">WebSocket 브릿지 주소</span>
+            <input id="inputBridgeUrl" type="text" value="ws://127.0.0.1:8765" class="w-48 text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          </label>
+          <button id="btnBridgeConnect" type="button" class="px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+            연결
+          </button>
+          <div class="h-6 w-px bg-[var(--border)] hidden sm:block"></div>
+          <label class="space-y-1">
+            <span class="text-[11px] text-[var(--muted-foreground)] block">BT 채널</span>
+            <select id="selectBtChannel" class="text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono">
+              <option value="0">CH0</option>
+              <option value="1" selected="">CH1</option>
+              <option value="2">CH2</option>
+              <option value="3">CH3</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="text-[11px] text-[var(--muted-foreground)] block">ET 채널</span>
+            <select id="selectEtChannel" class="text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono">
+              <option value="0" selected="">CH0</option>
+              <option value="1">CH1</option>
+              <option value="2">CH2</option>
+              <option value="3">CH3</option>
+            </select>
+          </label>
+          <button id="btnSwapChannels" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold" title="BT와 ET 채널을 즉시 맞바꿉니다">
+            ⇄ BT↔ET 스왑
+          </button>
+          <label class="space-y-1">
+            <span class="text-[11px] text-[var(--muted-foreground)] block">열전대</span>
+            <select id="selectTcType" class="text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono">
+              <option value="K" selected="">K-Type</option>
+              <option value="J">J-Type</option>
+              <option value="E">E-Type</option>
+              <option value="T">T-Type</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="text-[11px] text-[var(--muted-foreground)] block">BT 보정(°C)</span>
+            <input id="inputBtOffset" type="number" step="0.1" value="0.0" class="w-16 text-xs font-mono px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+          </label>
+          <label class="space-y-1">
+            <span class="text-[11px] text-[var(--muted-foreground)] block">ET 보정(°C)</span>
+            <input id="inputEtOffset" type="number" step="0.1" value="0.0" class="w-16 text-xs font-mono px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+          </label>
+          <span class="text-[11px] text-[var(--muted-foreground)] ml-auto">
+            M1 실행: <code class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">./bridge/start_bridge.sh</code> (테스트: <code class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono">--mock</code>)
+          </span>
+        </div>
+      </div>
 
       <!-- Setup + Simulation Trigger Row -->
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 items-end">
@@ -1174,6 +1253,226 @@
     let store = loadStore();
     function saveStore() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {} }
 
+    // ==================== PHIDGET 1048 WEBSOCKET SENSOR BRIDGE ====================
+    const SENSOR_CFG_KEY = "roast_cockpit_sensor_cfg_v1";
+    function loadSensorCfg() {
+      const defaults = {
+        source: "sim", // "sim" | "ws"
+        url: "ws://127.0.0.1:8765",
+        btCh: "1",     // Artisan USB 1048 Databridge 2xTC default: CH0=ET, CH1=BT
+        etCh: "0",
+        tcType: "K",
+        btOffset: 0.0,
+        etOffset: 0.0,
+      };
+      try {
+        const raw = localStorage.getItem(SENSOR_CFG_KEY);
+        if (raw) return { ...defaults, ...JSON.parse(raw) };
+      } catch (_) {}
+      return defaults;
+    }
+    const sensorCfg = loadSensorCfg();
+    function saveSensorCfg() { try { localStorage.setItem(SENSOR_CFG_KEY, JSON.stringify(sensorCfg)); } catch (_) {} }
+
+    const bridge = {
+      ws: null,
+      status: "disconnected", // "disconnected" | "connecting" | "connected"
+      wantConnected: false,
+      reconnectTimer: null,
+      lastMsg: null,
+      lastPacketAt: 0,
+      bt: null,
+      et: null,
+      stallWarned: false,
+    };
+
+    function extractBridgeBTET(msg) {
+      if (!msg || !msg.channels) return { bt: null, et: null };
+      const rawBt = msg.channels[String(sensorCfg.btCh)];
+      const rawEt = msg.channels[String(sensorCfg.etCh)];
+      const bt = typeof rawBt === "number" && !isNaN(rawBt) ? +(rawBt + (parseFloat(sensorCfg.btOffset) || 0)).toFixed(2) : null;
+      const et = typeof rawEt === "number" && !isNaN(rawEt) ? +(rawEt + (parseFloat(sensorCfg.etOffset) || 0)).toFixed(2) : null;
+      return { bt, et };
+    }
+
+    function sendBridgeCmd(payload) {
+      if (bridge.ws && bridge.ws.readyState === WebSocket.OPEN) {
+        try { bridge.ws.send(JSON.stringify(payload)); return true; } catch (_) {}
+      }
+      return false;
+    }
+
+    function renderBridgeUI() {
+      const btnSim = document.getElementById("btnSourceSim");
+      const btnWS = document.getElementById("btnSourceWS");
+      const dot = document.getElementById("bridgeStatusDot");
+      const txt = document.getElementById("bridgeStatusText");
+      const hDot = document.getElementById("headerSensorDot");
+      const hTxt = document.getElementById("headerSensorText");
+      const rawEl = document.getElementById("bridgeRawChannels");
+      const btnConn = document.getElementById("btnBridgeConnect");
+      if (!btnSim || !btnWS) return;
+
+      const isWS = sensorCfg.source === "ws";
+      btnSim.className = `px-2.5 py-1 font-semibold ${!isWS ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]"}`;
+      btnWS.className = `px-2.5 py-1 font-semibold ${isWS ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]"}`;
+
+      if (btnConn) {
+        btnConn.textContent = bridge.wantConnected ? "연결 해제" : "연결";
+        btnConn.className = bridge.wantConnected
+          ? "px-3 py-1.5 rounded-lg font-bold border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)]"
+          : "px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90";
+      }
+
+      if (!isWS) {
+        dot.className = "w-2 h-2 rounded-full";
+        dot.style.background = "var(--muted-foreground)";
+        txt.textContent = "시뮬레이터 모드 (오즈터크 5kg 가상 열모델)";
+        hDot.className = "w-2 h-2 rounded-full";
+        hDot.style.background = "var(--muted-foreground)";
+        hTxt.textContent = "시뮬레이터";
+      } else if (bridge.status === "connected") {
+        const msg = bridge.lastMsg;
+        const hwOk = msg && msg.connected;
+        const isMock = msg && msg.source === "mock";
+        dot.className = "w-2 h-2 rounded-full pulse-dot";
+        dot.style.background = hwOk ? "var(--success)" : "var(--warning)";
+        hDot.className = "w-2 h-2 rounded-full pulse-dot";
+        hDot.style.background = hwOk ? "var(--success)" : "var(--warning)";
+        if (hwOk) {
+          const rateTxt = msg.dataRateMs ? `${msg.dataRateMs}ms` : "32ms";
+          const tcTxt = msg.tcType || sensorCfg.tcType;
+          txt.textContent = isMock
+            ? `Mock 브릿지 연결됨 (${rateTxt} · ${tcTxt}-Type · BT=CH${sensorCfg.btCh} / ET=CH${sensorCfg.etCh})`
+            : `Phidget 1048 연결됨 (${rateTxt} · ${tcTxt}-Type · BT=CH${sensorCfg.btCh} / ET=CH${sensorCfg.etCh})`;
+          hTxt.textContent = isMock ? "WS Mock 연결" : "Phidget 1048 연결";
+        } else {
+          txt.textContent = "브릿지 연결됨 — USB Phidget 1048 센서 대기 중...";
+          hTxt.textContent = "USB 센서 대기";
+        }
+      } else if (bridge.status === "connecting" || bridge.wantConnected) {
+        dot.className = "w-2 h-2 rounded-full pulse-dot";
+        dot.style.background = "var(--warning)";
+        txt.textContent = `브릿지 연결 대기 중 (${sensorCfg.url}) — M1에서 start_bridge.sh 실행 필요`;
+        hDot.className = "w-2 h-2 rounded-full pulse-dot";
+        hDot.style.background = "var(--warning)";
+        hTxt.textContent = "WS 재연결 중";
+      } else {
+        dot.className = "w-2 h-2 rounded-full";
+        dot.style.background = "var(--error)";
+        txt.textContent = "Phidget 1048 미연결 — [⚙️ 채널/보정]에서 연결하세요";
+        hDot.className = "w-2 h-2 rounded-full";
+        hDot.style.background = "var(--error)";
+        hTxt.textContent = "WS 미연결";
+      }
+
+      if (bridge.lastMsg && bridge.lastMsg.channels) {
+        const ch = bridge.lastMsg.channels;
+        const fmt = k => (typeof ch[k] === "number" ? `${ch[k].toFixed(1)}°C` : "-");
+        const amb = typeof bridge.lastMsg.ambient === "number" ? ` · 냉접점 ${bridge.lastMsg.ambient.toFixed(1)}°C` : "";
+        rawEl.textContent = `CH0: ${fmt("0")} · CH1: ${fmt("1")}${amb}`;
+      } else {
+        rawEl.textContent = isWS ? "수신 데이터 없음" : "CH0: - · CH1: -";
+      }
+    }
+
+    function disconnectBridge(manual = true) {
+      if (manual) bridge.wantConnected = false;
+      if (bridge.reconnectTimer) { clearTimeout(bridge.reconnectTimer); bridge.reconnectTimer = null; }
+      if (bridge.ws) {
+        try { bridge.ws.onclose = null; bridge.ws.onerror = null; bridge.ws.onmessage = null; bridge.ws.close(); } catch (_) {}
+        bridge.ws = null;
+      }
+      bridge.status = "disconnected";
+      renderBridgeUI();
+    }
+
+    function connectBridge() {
+      disconnectBridge(false);
+      bridge.wantConnected = true;
+      bridge.status = "connecting";
+      bridge.stallWarned = false;
+      renderBridgeUI();
+
+      let ws;
+      try {
+        ws = new WebSocket(sensorCfg.url);
+      } catch (err) {
+        bridge.status = "disconnected";
+        renderBridgeUI();
+        showToast("잘못된 WebSocket 주소: " + err.message);
+        return;
+      }
+      bridge.ws = ws;
+
+      ws.onopen = () => {
+        bridge.status = "connected";
+        bridge.stallWarned = false;
+        sendBridgeCmd({ cmd: "set_config", tcType: sensorCfg.tcType, dataRateMs: 32 });
+        renderBridgeUI();
+        showToast("🔌 Phidget 1048 센서 브릿지 연결 완료");
+      };
+
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === "telemetry") {
+            bridge.lastMsg = msg;
+            bridge.lastPacketAt = Date.now();
+            bridge.stallWarned = false;
+            const { bt, et } = extractBridgeBTET(msg);
+            if (bt != null) bridge.bt = bt;
+            if (et != null) bridge.et = et;
+            // Even while OFF, preview live Phidget BT/ET so preheat is visible immediately
+            if (sensorCfg.source === "ws" && live.mode === "off") {
+              if (bt != null) live.bt = bt;
+              if (et != null) live.et = et;
+              const kpiBT = document.getElementById("kpiBT");
+              const kpiET = document.getElementById("kpiET");
+              if (kpiBT && bt != null) kpiBT.textContent = `${bt.toFixed(1)}°C`;
+              if (kpiET && et != null) kpiET.textContent = `${et.toFixed(1)}°C`;
+            }
+            renderBridgeUI();
+          }
+        } catch (_) {}
+      };
+
+      ws.onerror = () => {
+        // onclose handles reconnect cleanly
+      };
+
+      ws.onclose = () => {
+        bridge.ws = null;
+        bridge.status = "disconnected";
+        renderBridgeUI();
+        if (bridge.wantConnected && sensorCfg.source === "ws") {
+          bridge.reconnectTimer = setTimeout(() => {
+            if (bridge.wantConnected && sensorCfg.source === "ws") connectBridge();
+          }, 3000);
+        }
+      };
+    }
+
+    function setSensorSource(nextSource) {
+      sensorCfg.source = nextSource === "ws" ? "ws" : "sim";
+      saveSensorCfg();
+      if (sensorCfg.source === "ws") {
+        live.speed = 1;
+        document.querySelectorAll(".speed-btn").forEach(b => {
+          const active = Number(b.dataset.speed) === 1;
+          b.className = `speed-btn text-xs px-1.5 py-0.5 rounded ${active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "border border-[var(--border)]"}`;
+        });
+        document.getElementById("bridgeConfigPanel").classList.remove("hidden");
+        connectBridge();
+        showToast("🔌 Phidget 1048 (WS) 모드로 전환 — 실시간 1x 고정");
+      } else {
+        disconnectBridge(true);
+        showToast("🧪 시뮬레이터 모드로 전환");
+      }
+      renderBridgeUI();
+      renderLiveUI();
+    }
+
     // ==================== ARTISAN 3-STATE LIVE ENGINE ====================
     // mode: "off" | "monitor" (ON: live data collection) | "recording" (REC: logging roast) | "dropped"
     const live = {
@@ -1210,61 +1509,32 @@
       return Number(document.getElementById("selectRorSpan").value) || 30;
     }
 
-    function stepPhysics(dt) {
-      const noiseBT = gaussNoise(0.05);
-      const noiseET = gaussNoise(0.09);
+    // Unified post-sample ingestion shared by Simulator AND Phidget 1048 WS
+    function ingestMonitorSample(btVal, etVal, dt) {
+      live.monitorT += dt;
+      live.bt = btVal;
+      live.et = etVal;
+      const pt = { t: +live.monitorT.toFixed(1), bt: +btVal.toFixed(2), et: +etVal.toFixed(2), ror: 0, etRor: 0 };
+      live.monitorPoints.push(pt);
+      if (live.monitorPoints.length > 240) live.monitorPoints.shift();
+      computeRoRSeries(live.monitorPoints, getRorSpan());
 
-      if (live.mode === "monitor") {
-        live.monitorT += dt;
-        if (live.hopperDropped) {
-          // Simulate sudden bean drop cooling in drum -> triggers Auto-CHARGE!
-          live.bt -= 2.4 * dt;
-          live.et -= 1.1 * dt;
-        } else {
-          const targetBT = live.chargeTemp + (live.gasPct - 60) * 0.08;
-          live.bt += (targetBT - live.bt) * 0.05 * dt + noiseBT;
-          const targetET = live.bt + 32 + live.gasPct * 0.12 - (live.damperPct - 60) * 0.1;
-          live.et += (targetET - live.et) * 0.06 * dt + noiseET;
+      // Artisan Auto-CHARGE Detection: rapid BT drop >= 3.5°C within last 3 seconds
+      if (document.getElementById("chkAutoCharge").checked && live.monitorPoints.length >= 4) {
+        const pNow = live.monitorPoints[live.monitorPoints.length - 1];
+        const pPrev = live.monitorPoints[live.monitorPoints.length - 4];
+        if (pPrev.bt - pNow.bt >= 3.5) {
+          enterRecordingMode(true, "자동 투입 감지 (BT 급강하)");
         }
-        const pt = { t: +live.monitorT.toFixed(1), bt: +live.bt.toFixed(2), et: +live.et.toFixed(2), ror: 0, etRor: 0 };
-        live.monitorPoints.push(pt);
-        if (live.monitorPoints.length > 240) live.monitorPoints.shift();
-        computeRoRSeries(live.monitorPoints, getRorSpan());
-
-        // Artisan Auto-CHARGE Detection: rapid BT drop >= 3.5°C within last 3 seconds
-        if (document.getElementById("chkAutoCharge").checked && live.monitorPoints.length >= 4) {
-          const pNow = live.monitorPoints[live.monitorPoints.length - 1];
-          const pPrev = live.monitorPoints[live.monitorPoints.length - 4];
-          if (pPrev.bt - pNow.bt >= 3.5) {
-            enterRecordingMode(true, "자동 투입 감지 (BT 급강하)");
-          }
-        }
-        return;
       }
+    }
 
-      if (live.mode !== "recording") return;
+    function ingestRecordSample(btVal, etVal, dt) {
       live.roastT += dt;
+      live.bt = btVal;
+      live.et = etVal;
       const t = live.roastT;
-      const massFactor = Math.pow(1000 / Math.max(300, live.chargeWeight), 0.35);
-
-      if (t < 82) {
-        const tpTarget = 98.5 + (live.chargeTemp - 155) * 0.25;
-        const pull = -0.029 * (live.bt - tpTarget) * Math.exp(-t / 52) * 2.2;
-        const gain = (0.045 + (live.gasPct / 100) * 0.14) * (t / 82) * massFactor;
-        live.bt += (pull + gain) * dt;
-      } else {
-        const gasDrive = (live.gasPct / 100) * 0.225;
-        const dampCool = ((live.damperPct - 60) / 100) * 0.045;
-        const drag = Math.max(0, (live.bt - 100) / 140) * 0.085;
-        const exo = live.bt >= 182 && live.bt <= 192 ? 0.015 : 0;
-        const rate = Math.max(0.03, (0.085 + gasDrive - dampCool - drag + exo) * massFactor);
-        live.bt += rate * dt;
-      }
-
-      const etTarget = live.bt + 22 + live.gasPct * 0.28 - live.damperPct * 0.12;
-      live.et += (etTarget - live.et) * 0.08 * dt;
-
-      const pt = { t: +t.toFixed(1), bt: +(live.bt + noiseBT).toFixed(2), et: +(live.et + noiseET).toFixed(2), ror: 0, etRor: 0 };
+      const pt = { t: +t.toFixed(1), bt: +btVal.toFixed(2), et: +etVal.toFixed(2), ror: 0, etRor: 0 };
       live.points.push(pt);
       computeRoRSeries(live.points, getRorSpan());
 
@@ -1294,7 +1564,7 @@
         }
       }
 
-      // Auto-DROP suggestion after 1C when reaching typical drop temp (>= 206°C) or sudden drop
+      // Auto-DROP suggestion after 1C when reaching typical drop temp (>= 206°C)
       if (document.getElementById("chkAutoDrop").checked && !live.autoDropPrompted && live.events.some(e => e.type === "FC") && pt.bt >= 206) {
         live.autoDropPrompted = true;
         showStatusBanner(
@@ -1306,10 +1576,75 @@
       }
     }
 
+    function stepPhysics(dt) {
+      const noiseBT = gaussNoise(0.05);
+      const noiseET = gaussNoise(0.09);
+
+      if (live.mode === "monitor") {
+        let nextBT = live.bt;
+        let nextET = live.et;
+        if (live.hopperDropped) {
+          nextBT -= 2.4 * dt;
+          nextET -= 1.1 * dt;
+        } else {
+          const targetBT = live.chargeTemp + (live.gasPct - 60) * 0.08;
+          nextBT += (targetBT - nextBT) * 0.05 * dt + noiseBT;
+          const targetET = nextBT + 32 + live.gasPct * 0.12 - (live.damperPct - 60) * 0.1;
+          nextET += (targetET - nextET) * 0.06 * dt + noiseET;
+        }
+        ingestMonitorSample(nextBT, nextET, dt);
+        return;
+      }
+
+      if (live.mode !== "recording") return;
+      const t = live.roastT + dt;
+      const massFactor = Math.pow(1000 / Math.max(300, live.chargeWeight), 0.35);
+      let nextBT = live.bt;
+      let nextET = live.et;
+
+      if (t < 82) {
+        const tpTarget = 98.5 + (live.chargeTemp - 155) * 0.25;
+        const pull = -0.029 * (nextBT - tpTarget) * Math.exp(-t / 52) * 2.2;
+        const gain = (0.045 + (live.gasPct / 100) * 0.14) * (t / 82) * massFactor;
+        nextBT += (pull + gain) * dt;
+      } else {
+        const gasDrive = (live.gasPct / 100) * 0.225;
+        const dampCool = ((live.damperPct - 60) / 100) * 0.045;
+        const drag = Math.max(0, (nextBT - 100) / 140) * 0.085;
+        const exo = nextBT >= 182 && nextBT <= 192 ? 0.015 : 0;
+        const rate = Math.max(0.03, (0.085 + gasDrive - dampCool - drag + exo) * massFactor);
+        nextBT += rate * dt;
+      }
+
+      const etTarget = nextBT + 22 + live.gasPct * 0.28 - live.damperPct * 0.12;
+      nextET += (etTarget - nextET) * 0.08 * dt;
+
+      ingestRecordSample(nextBT + noiseBT, nextET + noiseET, dt);
+    }
+
+    function stepBridgeSample(dt) {
+      const stale = !bridge.lastPacketAt || (Date.now() - bridge.lastPacketAt > 4000);
+      if (stale || bridge.bt == null) {
+        if (!bridge.stallWarned && (live.mode === "monitor" || live.mode === "recording")) {
+          bridge.stallWarned = true;
+          showToast("⚠️ Phidget 1048 센서 신호 수신 대기 중...");
+        }
+        return;
+      }
+      const btVal = bridge.bt;
+      const etVal = bridge.et != null ? bridge.et : btVal;
+      if (live.mode === "monitor") ingestMonitorSample(btVal, etVal, dt);
+      else if (live.mode === "recording") ingestRecordSample(btVal, etVal, dt);
+    }
+
     function startLoop() {
       stopLoop();
       live.timer = setInterval(() => {
-        for (let i = 0; i < live.speed; i++) stepPhysics(1.0);
+        if (sensorCfg.source === "ws") {
+          stepBridgeSample(1.0);
+        } else {
+          for (let i = 0; i < live.speed; i++) stepPhysics(1.0);
+        }
         renderLiveUI();
       }, 1000);
     }
@@ -1322,9 +1657,18 @@
     function enterMonitorMode() {
       live.chargeTemp = parseFloat(document.getElementById("inputChargeTemp").value) || 158;
       live.chargeWeight = parseFloat(document.getElementById("inputChargeWeight").value) || 1000;
+      const isWS = sensorCfg.source === "ws";
+      if (isWS && bridge.status !== "connected") {
+        connectBridge();
+      }
       if (live.mode === "off" || live.mode === "dropped") {
-        live.bt = live.chargeTemp - 3;
-        live.et = live.chargeTemp + 29;
+        if (isWS && bridge.bt != null) {
+          live.bt = bridge.bt;
+          live.et = bridge.et != null ? bridge.et : bridge.bt;
+        } else {
+          live.bt = live.chargeTemp - 3;
+          live.et = live.chargeTemp + 29;
+        }
         live.monitorT = 0;
         live.monitorPoints = [{ t: 0, bt: +live.bt.toFixed(2), et: +live.et.toFixed(2), ror: 0, etRor: 0 }];
       }
@@ -1332,21 +1676,32 @@
       live.mode = "monitor";
       document.getElementById("finishPanel").classList.add("hidden");
       showStatusBanner(
-        `데이터 수집 모드(ON) 가동 중 — 실시간 예열 온도 수집 중입니다. [호퍼 생두 투하]로 자동 투입 감지를 테스트하거나 [⏺ 기록 시작]을 누르세요.`,
+        isWS
+          ? `Phidget 1048 실시간 수집 모드(ON) 가동 중 — 생두 투입 시 자동 감지되거나 [⏺ 기록 시작]을 누르세요.`
+          : `데이터 수집 모드(ON) 가동 중 — 실시간 예열 온도 수집 중입니다. [호퍼 생두 투하]로 자동 투입 감지를 테스트하거나 [⏺ 기록 시작]을 누르세요.`,
         ""
       );
       renderLiveUI(); // Immediate 0ms visual feedback!
       startLoop();
-      showToast("데이터 수집 모드(ON) 즉시 시작");
+      showToast(isWS ? "Phidget 1048 실시간 수집(ON) 시작" : "데이터 수집 모드(ON) 즉시 시작");
     }
 
     // INSTANT REACTION: Enter Recording Mode immediately
     function enterRecordingMode(isAuto = false, reason = "") {
       live.chargeTemp = parseFloat(document.getElementById("inputChargeTemp").value) || 158;
       live.chargeWeight = parseFloat(document.getElementById("inputChargeWeight").value) || 1000;
+      const isWS = sensorCfg.source === "ws";
+      if (isWS && bridge.status !== "connected") {
+        connectBridge();
+      }
       if (live.mode === "off" || live.mode === "dropped") {
-        live.bt = live.chargeTemp;
-        live.et = live.chargeTemp + 34;
+        if (isWS && bridge.bt != null) {
+          live.bt = bridge.bt;
+          live.et = bridge.et != null ? bridge.et : bridge.bt;
+        } else {
+          live.bt = live.chargeTemp;
+          live.et = live.chargeTemp + 34;
+        }
       }
       live.hopperDropped = false;
       live.mode = "recording";
@@ -2663,6 +3018,9 @@
         enterMonitorMode();
       }
       live.hopperDropped = true;
+      if (sensorCfg.source === "ws") {
+        sendBridgeCmd({ cmd: "mock_action", action: "charge", gasPct: live.gasPct, damperPct: live.damperPct });
+      }
       showToast("생두 호퍼 투하! BT 급강하 감지 중...");
     });
 
@@ -2672,8 +3030,16 @@
       live.monitorT = 0; live.roastT = 0;
       live.monitorPoints = []; live.points = []; live.events = [];
       live.tp = null; live.hopperDropped = false;
-      live.bt = parseFloat(document.getElementById("inputChargeTemp").value) || 158;
-      live.et = live.bt + 34;
+      if (sensorCfg.source === "ws") {
+        sendBridgeCmd({ cmd: "mock_action", action: "reset" });
+        if (bridge.bt != null) {
+          live.bt = bridge.bt;
+          live.et = bridge.et != null ? bridge.et : bridge.bt;
+        }
+      } else {
+        live.bt = parseFloat(document.getElementById("inputChargeTemp").value) || 158;
+        live.et = live.bt + 34;
+      }
       hideStatusBanner();
       document.getElementById("finishPanel").classList.add("hidden");
       renderTimeline(); renderLiveUI();
@@ -2715,6 +3081,10 @@
 
     document.querySelectorAll(".speed-btn").forEach(btn => {
       btn.addEventListener("click", () => {
+        if (sensorCfg.source === "ws" && Number(btn.dataset.speed) !== 1) {
+          showToast("실장비(WS) 모드에서는 1x 실시간으로 고정됩니다.");
+          return;
+        }
         live.speed = Number(btn.dataset.speed);
         document.querySelectorAll(".speed-btn").forEach(b => {
           const active = Number(b.dataset.speed) === live.speed;
@@ -2728,6 +3098,7 @@
       const btn = e.target.closest(".gas-btn");
       if (!btn) return;
       live.gasPct = Number(btn.dataset.gas);
+      if (sensorCfg.source === "ws") sendBridgeCmd({ cmd: "mock_action", gasPct: live.gasPct });
       renderPresets();
       if (live.mode === "recording") addEvent("GAS", `가스 ${btn.dataset.label}`);
       else renderLiveUI();
@@ -2737,6 +3108,7 @@
       const btn = e.target.closest(".damper-btn");
       if (!btn) return;
       live.damperPct = Number(btn.dataset.damper);
+      if (sensorCfg.source === "ws") sendBridgeCmd({ cmd: "mock_action", damperPct: live.damperPct });
       renderPresets();
       if (live.mode === "recording") addEvent("DAMPER", `댐퍼 ${btn.dataset.label}`);
       else renderLiveUI();
@@ -3015,9 +3387,117 @@
       });
     }
 
+    // ==================== PHIDGET 1048 BRIDGE UI BINDINGS ====================
+    (function initBridgeControls() {
+      const urlEl = document.getElementById("inputBridgeUrl");
+      const btChEl = document.getElementById("selectBtChannel");
+      const etChEl = document.getElementById("selectEtChannel");
+      const tcEl = document.getElementById("selectTcType");
+      const btOffEl = document.getElementById("inputBtOffset");
+      const etOffEl = document.getElementById("inputEtOffset");
+      const cfgPanel = document.getElementById("bridgeConfigPanel");
+
+      if (urlEl) urlEl.value = sensorCfg.url;
+      if (btChEl) btChEl.value = String(sensorCfg.btCh);
+      if (etChEl) etChEl.value = String(sensorCfg.etCh);
+      if (tcEl) tcEl.value = sensorCfg.tcType;
+      if (btOffEl) btOffEl.value = String(sensorCfg.btOffset);
+      if (etOffEl) etOffEl.value = String(sensorCfg.etOffset);
+
+      document.getElementById("btnSourceSim").addEventListener("click", () => setSensorSource("sim"));
+      document.getElementById("btnSourceWS").addEventListener("click", () => setSensorSource("ws"));
+      document.getElementById("btnToggleBridgeSettings").addEventListener("click", () => {
+        cfgPanel.classList.toggle("hidden");
+      });
+      document.getElementById("btnBridgeConnect").addEventListener("click", () => {
+        sensorCfg.url = (urlEl.value || "ws://127.0.0.1:8765").trim();
+        saveSensorCfg();
+        if (bridge.wantConnected) {
+          disconnectBridge(true);
+          showToast("Phidget 브릿지 연결 해제");
+        } else {
+          if (sensorCfg.source !== "ws") {
+            setSensorSource("ws");
+          } else {
+            connectBridge();
+          }
+        }
+      });
+      urlEl.addEventListener("change", () => {
+        sensorCfg.url = (urlEl.value || "ws://127.0.0.1:8765").trim();
+        saveSensorCfg();
+      });
+      btChEl.addEventListener("change", () => {
+        sensorCfg.btCh = btChEl.value;
+        saveSensorCfg();
+        renderBridgeUI();
+        showToast(`BT 채널 → CH${sensorCfg.btCh}`);
+      });
+      etChEl.addEventListener("change", () => {
+        sensorCfg.etCh = etChEl.value;
+        saveSensorCfg();
+        renderBridgeUI();
+        showToast(`ET 채널 → CH${sensorCfg.etCh}`);
+      });
+      document.getElementById("btnSwapChannels").addEventListener("click", () => {
+        const tmp = sensorCfg.btCh;
+        sensorCfg.btCh = sensorCfg.etCh;
+        sensorCfg.etCh = tmp;
+        btChEl.value = String(sensorCfg.btCh);
+        etChEl.value = String(sensorCfg.etCh);
+        saveSensorCfg();
+        if (bridge.lastMsg) {
+          const { bt, et } = extractBridgeBTET(bridge.lastMsg);
+          if (bt != null) { bridge.bt = bt; if (live.mode === "off") live.bt = bt; }
+          if (et != null) { bridge.et = et; if (live.mode === "off") live.et = et; }
+        }
+        renderBridgeUI();
+        renderLiveUI();
+        showToast(`⇄ BT(CH${sensorCfg.btCh}) ↔ ET(CH${sensorCfg.etCh}) 채널 스왑 완료`);
+      });
+      tcEl.addEventListener("change", () => {
+        sensorCfg.tcType = tcEl.value;
+        saveSensorCfg();
+        sendBridgeCmd({ cmd: "set_config", tcType: sensorCfg.tcType });
+        renderBridgeUI();
+        showToast(`열전대 타입 → ${sensorCfg.tcType}-Type 적용`);
+      });
+      btOffEl.addEventListener("input", () => {
+        sensorCfg.btOffset = parseFloat(btOffEl.value) || 0;
+        saveSensorCfg();
+      });
+      etOffEl.addEventListener("input", () => {
+        sensorCfg.etOffset = parseFloat(etOffEl.value) || 0;
+        saveSensorCfg();
+      });
+
+      if (sensorCfg.source === "ws") {
+        live.speed = 1;
+        cfgPanel.classList.remove("hidden");
+        connectBridge();
+      }
+      renderBridgeUI();
+    })();
+
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (refreshing) return;
+          refreshing = true;
+          showToast("✨ 새 버전이 적용되었습니다! (Cmd+R로 최신 화면 확인)");
+        });
+        navigator.serviceWorker.register("./sw.js").then(reg => {
+          reg.addEventListener("updatefound", () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener("statechange", () => {
+              if (nw.state === "installed" && navigator.serviceWorker.controller) {
+                showToast("✨ 새 버전 업데이트 완료 — Cmd+R로 새로고침하세요");
+              }
+            });
+          });
+        }).catch(() => {});
       });
     }
     document.getElementById("btnCopyFinishReport").addEventListener("click", async () => {
