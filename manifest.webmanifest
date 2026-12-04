@@ -1,0 +1,32 @@
+{
+  "name": "ROAST COCKPIT v2 — 오즈터크 5kg",
+  "short_name": "Roast Cockpit",
+  "description": "오즈터크 5kg 전용 Artisan-Grade 로스팅 콕핏 (수집/기록/자동감지/열량예측/다중오버레이/커핑QC/원가리포트)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

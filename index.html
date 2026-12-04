@@ -1,0 +1,3043 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ROAST COCKPIT v2 — Artisan-Grade 오즈터크 5kg</title>
+  <meta name="description" content="오즈터크 5kg 전용 Artisan-Grade 로스팅 콕핏 PWA (수집/기록/자동감지/열량예측/다중오버레이/커핑QC/원가리포트)">
+  <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Roast Cockpit">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("roast_cockpit_theme"); } catch (_) {}
+      var isDark = saved ? saved === "dark" : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      var cl = document.documentElement.classList;
+      cl.remove("light", "dark");
+      cl.add(isDark ? "dark" : "light");
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      window.tailwind.config = { darkMode: "class" };
+    }
+  </script>
+  <style id="rc-base-style">
+    :root {
+      color-scheme: light;
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --primary: #c2410c;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #1e293b;
+      --muted-foreground: #64748b;
+      --chart-1: #e11d48;
+      --chart-2: #2563eb;
+      --chart-3: #d97706;
+      --chart-4: #10b981;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    :root.dark {
+      color-scheme: dark;
+      --background: #0b1120;
+      --foreground: #f1f5f9;
+      --card: #111827;
+      --border: #1f2937;
+      --primary: #ea580c;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --muted-foreground: #94a3b8;
+      --chart-1: #fb7185;
+      --chart-2: #60a5fa;
+      --chart-3: #fbbf24;
+      --chart-4: #34d399;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+    }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", Roboto, sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    canvas { display: block; width: 100%; }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.85); } }
+    .pulse-dot { animation: pulseDot 1.1s ease-in-out infinite; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-3.5">
+
+    <!-- ==================== ARTISAN COMMAND HEADER ==================== -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm shrink-0">RC</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base font-bold tracking-tight">ROAST COCKPIT</h1>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2</span>
+            <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
+              <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
+              <span id="modeText">대기 (OFF)</span>
+            </span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">Artisan 모드(수집 ON ↔ 기록 REC) · 자동감지(투입/TP/DE/배출) · AUC · 크로스헤어</p>
+        </div>
+      </div>
+
+      <!-- Primary Artisan Transport Bar (Instant Reaction) -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnMonitor" class="text-xs font-bold px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+          ▶ 데이터 수집 (ON)
+        </button>
+        <button id="btnRecord" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+          ⏺ 기록 시작 (REC)
+        </button>
+        <button id="btnStopAll" class="text-xs font-semibold px-3 py-2 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition">
+          ■ 중지 (OFF)
+        </button>
+        <div class="h-5 w-px bg-[var(--border)] hidden sm:block"></div>
+        <button id="btnConnectFolder" class="text-xs font-semibold px-2.5 py-2 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition" title="Chrome에서 iCloud Drive/로스팅 콕핏 폴더를 연결하면 배출·저장 시 리포트와 DB가 자동 업로드됩니다">
+          ☁️ iCloud 폴더 연결
+        </button>
+        <button id="btnDownloadSelf" class="text-xs font-semibold px-2.5 py-2 rounded-lg border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] transition" title="이 앱 파일(ROAST_COCKPIT.html)을 내 맥으로 바로 내려받습니다">
+          ⬇ 앱 파일 저장
+        </button>
+        <button id="btnExportBackup" class="text-xs px-2.5 py-2 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition">백업</button>
+        <label class="text-xs px-2.5 py-2 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+          복원
+          <input id="inputRestoreBackup" type="file" accept=".json" class="hidden">
+        </label>
+        <button id="btnToggleTheme" class="text-xs px-2.5 py-2 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition" title="라이트/다크 테마 전환">🌓</button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+        <button data-tab="cockpit" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)]">실시간 콕핏</button>
+        <button data-tab="history" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">배치 히스토리 &amp; .alog</button>
+        <button data-tab="inventory" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">생두 재고 (Lot)</button>
+        <button data-tab="report" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">원가 · 생산 리포트</button>
+      </div>
+      <!-- Artisan Sampling & Auto-Detect Quick Strip -->
+      <div class="flex items-center gap-2 flex-wrap text-xs">
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer">
+          <input id="chkAutoCharge" type="checkbox" checked="" class="accent-[var(--primary)]">
+          <span>자동 투입</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer">
+          <input id="chkAutoDry" type="checkbox" checked="" class="accent-[var(--primary)]">
+          <span>자동 DE(<span id="lblDryTemp">160</span>°C)</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer">
+          <input id="chkAutoDrop" type="checkbox" checked="" class="accent-[var(--primary)]">
+          <span>자동 배출감지</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer">
+          <input id="chkPathIntegral" type="checkbox" checked="" class="accent-[var(--primary)]">
+          <span>경로적분 예측</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer">
+          <input id="chkAlarmSound" type="checkbox" checked="" class="accent-[var(--primary)]">
+          <span>알람음</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+          <span class="text-[var(--muted-foreground)]">RoR Span</span>
+          <select id="selectRorSpan" class="bg-transparent font-semibold focus:outline-none">
+            <option value="15">15s</option>
+            <option value="30" selected="">30s</option>
+            <option value="60">60s</option>
+          </select>
+        </label>
+      </div>
+    </nav>
+
+    <!-- ==================== TAB 1: LIVE COCKPIT ==================== -->
+    <section id="tab-cockpit" class="space-y-3.5">
+
+      <!-- Setup + Simulation Trigger Row -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 items-end">
+        <label class="space-y-1 lg:col-span-2">
+          <span class="text-xs text-[var(--muted-foreground)] block">원두명</span>
+          <input id="inputBeanName" type="text" value="에티오피아 예가체프 G1" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-[var(--muted-foreground)] block">투입 중량 (g)</span>
+          <input id="inputChargeWeight" type="number" min="300" max="5000" step="50" value="1000" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-[var(--muted-foreground)] block">예열 목표 (°C)</span>
+          <input id="inputChargeTemp" type="number" min="120" max="220" step="1" value="158" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-[var(--muted-foreground)] block">DE 자동 기준 (°C)</span>
+          <input id="inputDryTemp" type="number" min="140" max="175" step="1" value="160" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-[var(--muted-foreground)] block">고스트 커브</span>
+          <select id="selectGhost" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><option value="">고스트 없음</option><option value="master-sample-01" selected="">★ 에티오피아 예가체프 G1 (마스터 샘플) (10:30)</option><option value="sample-bright-02">에티오피아 예가체프 G1 (고화력 산미형) (09:50)</option></select>
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-[var(--muted-foreground)] block">생두 Lot</span>
+          <select id="selectLot" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><option value="">연결 안 함</option><option value="lot-1">에티오피아 예가체프 코체레 G1 (19.0kg)</option><option value="lot-2">콜롬비아 우일라 수프리모 (30.0kg)</option></select>
+        </label>
+      </div>
+
+      <!-- Status / Auto-Detect / Ghost Banner -->
+      <div id="statusBanner" class="hidden rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+        <span id="statusBannerText" class="font-semibold"></span>
+        <div id="statusBannerActions" class="flex items-center gap-2"></div>
+      </div>
+
+      <!-- Path-Integral Thermal Copilot Bar -->
+      <div id="copilotBar" class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="px-2 py-0.5 rounded bg-[var(--secondary)] font-bold">경로적분 코파일럿 (+120s)</span>
+          <span id="copilotAdvice" class="font-semibold">기록을 시작하면 열관성 기반 +60초/+120초 궤적과 선제 가이드를 계산합니다.</span>
+        </div>
+        <div class="flex items-center gap-3 flex-wrap font-mono tabular-nums text-[var(--muted-foreground)]">
+          <span id="copilotLead60">+60s 예상: -</span>
+          <span id="copilotRorTrend">RoR 추세: -</span>
+          <span id="copilotProjDrop">예상 배출(205°C): -</span>
+        </div>
+      </div>
+
+      <!-- KPI Strip (Artisan Readouts: Time, BT, ET, RoR, DTR, AUC/ETA) -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span id="kpiTimeLabel">수집 경과</span>
+            <span id="kpiPhaseMini" class="font-semibold text-[var(--foreground)]">OFF</span>
+          </div>
+          <div id="kpiTime" class="text-2xl font-bold tabular-nums mt-0.5">00:00</div>
+          <div class="mt-1 flex items-center gap-1">
+            <button data-speed="1" class="speed-btn text-xs px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">1x</button>
+            <button data-speed="4" class="speed-btn text-xs px-1.5 py-0.5 rounded border border-[var(--border)]">4x</button>
+            <button data-speed="8" class="speed-btn text-xs px-1.5 py-0.5 rounded border border-[var(--border)]">8x</button>
+            <button id="btnResetSession" class="ml-auto text-xs px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">리셋</button>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">원두 온도 (BT)</div>
+          <div id="kpiBT" class="text-2xl font-bold tabular-nums mt-0.5" style="color: var(--chart-1)">158.0°C</div>
+          <div id="kpiBTDelta" class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">고스트 준비됨</div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">배기 온도 (ET)</div>
+          <div id="kpiET" class="text-2xl font-bold tabular-nums mt-0.5" style="color: var(--chart-2)">192.0°C</div>
+          <div id="kpiGasDamper" class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">가스 85% · 댐퍼 65%</div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">ΔBT (RoR)</div>
+          <div id="kpiRoR" class="text-2xl font-bold tabular-nums mt-0.5" style="color: var(--chart-3)">0.0</div>
+          <div id="kpiEtRor" class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">ΔET: 0.0 °C/m</div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">DTR / 디벨롭</div>
+          <div id="kpiDTR" class="text-2xl font-bold tabular-nums mt-0.5">0.0%</div>
+          <div id="kpiDevTime" class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">1C 이후 00:00</div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">AUC 열량 / 예측</div>
+          <div id="kpiAUC" class="text-2xl font-bold tabular-nums mt-0.5">0</div>
+          <div id="kpiETA" class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums truncate">목표 205°C: 대기</div>
+        </div>
+      </div>
+
+      <!-- Live Chart with Crosshair -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="font-semibold">실시간 프로파일</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-1)"></span>BT</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-2)"></span>ET</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-3)"></span>ΔBT(RoR)</span>
+            <span class="flex items-center gap-1 text-[var(--muted-foreground)]"><span class="w-3 border-t-2 border-dashed inline-block border-[var(--muted-foreground)]"></span>고스트 BT</span>
+            <span id="crosshairReadout" class="font-mono text-[var(--muted-foreground)] tabular-nums">차트에 마우스를 올리면 정밀 수치가 표시됩니다</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span id="kpiPhases" class="font-mono text-[var(--muted-foreground)] tabular-nums">건 -% · 마 -% · 디 -%</span>
+          </div>
+        </div>
+        <div class="w-full overflow-x-auto">
+          <canvas id="liveChart" height="2560" class="min-w-[540px] cursor-crosshair" width="1398"></canvas>
+        </div>
+      </div>
+
+      <!-- Controls Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left: Milestones + Auto-Detect Simulator + Presets -->
+        <div class="lg:col-span-7 space-y-3.5">
+          <!-- Milestone & Auto-Detect Action Bar -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-xs font-semibold">마일스톤 &amp; 현장 액션 (단축키: Space, 1~4, Z)</h2>
+              <div class="flex items-center gap-1.5">
+                <button id="btnSimHopperDrop" class="text-xs font-semibold px-2.5 py-1 rounded-lg border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] transition" title="수집 모드에서 실제 생두를 호퍼로 투하한 것처럼 BT 급강하를 발생시켜 자동 투입 감지를 테스트합니다">
+                  호퍼 생두 투하(자동감지 테스트)
+                </button>
+                <button id="btnUndo5s" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition">직전 -5초 (Z)</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <button id="btnChargeDrop" class="col-span-2 sm:col-span-1 py-3 px-3 rounded-xl font-bold text-xs bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">투입 / 기록 (Space)</button>
+              <button data-event="DE" class="ev-btn py-3 px-2 rounded-xl font-semibold text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition">1 · DE (옐로우)</button>
+              <button data-event="FC" class="ev-btn py-3 px-2 rounded-xl font-semibold text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition">2 · 1차 크랙</button>
+              <button data-event="GAS_OFF" class="ev-btn py-3 px-2 rounded-xl font-semibold text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition">3 · 가스 OFF</button>
+              <button data-event="SC" class="ev-btn py-3 px-2 rounded-xl font-semibold text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition">4 · 2차 크랙</button>
+            </div>
+          </div>
+
+          <!-- Gas & Damper Presets -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold">가스 화력 프리셋</span>
+                <span id="currentGasLabel" class="text-[var(--muted-foreground)] tabular-nums">현재: 85%</span>
+              </div>
+              <div id="gasPresetGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+        <button data-gas="100" data-label="풀가스" class="gas-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          bg-[var(--background)] hover:bg-[var(--secondary)]">
+          풀가스
+        </button>
+      
+        <button data-gas="82" data-label="15가스" class="gas-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          bg-[var(--background)] hover:bg-[var(--secondary)]">
+          15가스
+        </button>
+      
+        <button data-gas="65" data-label="12.5가스" class="gas-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          bg-[var(--background)] hover:bg-[var(--secondary)]">
+          12.5가스
+        </button>
+      
+        <button data-gas="48" data-label="10가스" class="gas-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          bg-[var(--background)] hover:bg-[var(--secondary)]">
+          10가스
+        </button>
+      
+        <button data-gas="22" data-label="최저" class="gas-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          bg-[var(--background)] hover:bg-[var(--secondary)]">
+          최저
+        </button>
+      
+        <button data-gas="0" data-label="OFF" class="gas-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          bg-[var(--background)] hover:bg-[var(--secondary)]">
+          OFF
+        </button>
+      </div>
+            </div>
+            <div class="space-y-1.5 pt-2 border-t border-[var(--border)]">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold">댐퍼 개도 프리셋</span>
+                <span id="currentDamperLabel" class="text-[var(--muted-foreground)] tabular-nums">현재: 65%</span>
+              </div>
+              <div id="damperPresetGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button data-damper="50" data-label="50댐" class="damper-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          bg-[var(--background)] hover:bg-[var(--secondary)]">
+          50댐
+        </button>
+      
+        <button data-damper="70" data-label="70댐" class="damper-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          bg-[var(--background)] hover:bg-[var(--secondary)]">
+          70댐
+        </button>
+      
+        <button data-damper="90" data-label="90댐" class="damper-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          bg-[var(--background)] hover:bg-[var(--secondary)]">
+          90댐
+        </button>
+      
+        <button data-damper="100" data-label="풀댐" class="damper-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          bg-[var(--background)] hover:bg-[var(--secondary)]">
+          풀댐
+        </button>
+      </div>
+            </div>
+          </div>
+
+          <!-- Finish & Auto-Report Save Panel -->
+          <div id="finishPanel" class="hidden bg-[var(--card)] border-2 border-[var(--primary)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h3 class="text-sm font-bold">배출 완료 — 자동 생성 주요 리포트</h3>
+              <span id="finishDiagBadge" class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)]"></span>
+            </div>
+            <!-- Auto-Generated Summary Grid -->
+            <div id="finishAutoSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <label class="space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)] block">배출 중량 (g)</span>
+                <input id="inputDropWeight" type="number" min="100" max="5000" step="5" value="855" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+              </label>
+              <div class="space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)] block">감량률 (%) / 예상 원가</span>
+                <div id="finishLossRate" class="text-sm font-bold py-2 tabular-nums">14.5%</div>
+              </div>
+              <label class="space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)] block">로스팅 메모</span>
+                <input id="inputRoastNotes" type="text" placeholder="향미·배출 상태 메모" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+                <input id="chkAutoUploadReport" type="checkbox" checked="" class="accent-[var(--primary)]">
+                <span>저장 시 주요 리포트(.md) 자동 생성 &amp; 연결 폴더(iCloud) 업로드</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <button id="btnCopyFinishReport" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition">리포트 복사</button>
+                <button id="btnSaveBatch" class="text-xs font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">배치 저장 + 자동 동기화</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Event Timeline + Smart Alarm Engine -->
+        <div class="lg:col-span-5 space-y-3.5">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold">이벤트 타임라인 &amp; 자동감지 로그</h2>
+              <span id="eventCountBadge" class="text-xs text-[var(--muted-foreground)]">0건</span>
+            </div>
+            <div id="eventTimelineList" class="space-y-1.5 max-h-[240px] overflow-y-auto pr-1"><p class="text-xs text-[var(--muted-foreground)] py-8 text-center">상단의 [▶ 데이터 수집 (ON)] 또는 [⏺ 기록 시작 (REC)]을 누르면 즉시 시작됩니다.</p></div>
+          </div>
+
+          <!-- Smart Alarm Engine -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-xs font-semibold">스마트 알람 엔진 (선행 경보 · 사운드)</h2>
+              <button id="btnTestBeep" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">음 테스트</button>
+            </div>
+            <div id="alarmRulesList" class="space-y-1.5 max-h-[180px] overflow-y-auto pr-1">
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+            <input type="checkbox" data-alarm-toggle="al-de" checked="" class="alarm-toggle accent-[var(--primary)] shrink-0">
+            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">BT ≥ 160°C</span>
+            <span class="truncate">DE 옐로우 구간 진입 — 댐퍼 70→90 점검</span>
+          </label>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>
+            <button data-alarm-del="al-de" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
+          </div>
+        </div>
+      
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+            <input type="checkbox" data-alarm-toggle="al-pre1c" checked="" class="alarm-toggle accent-[var(--primary)] shrink-0">
+            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">BT ≥ 180°C</span>
+            <span class="truncate">1차 크랙 임박(4°C 전) — 가스 1단계 하향 준비</span>
+          </label>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>
+            <button data-alarm-del="al-pre1c" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
+          </div>
+        </div>
+      
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+            <input type="checkbox" data-alarm-toggle="al-dev75" checked="" class="alarm-toggle accent-[var(--primary)] shrink-0">
+            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">1C +75s</span>
+            <span class="truncate">디벨롭 1분 15초 경과 — 배출 색도·향미 확인</span>
+          </label>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>
+            <button data-alarm-del="al-dev75" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
+          </div>
+        </div>
+      
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+            <input type="checkbox" data-alarm-toggle="al-crash" checked="" class="alarm-toggle accent-[var(--primary)] shrink-0">
+            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">RoR 급락 ≤ -4</span>
+            <span class="truncate">RoR 급락(Crash) 감지 — 베이크드·스톨 주의</span>
+          </label>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>
+            <button data-alarm-del="al-crash" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
+          </div>
+        </div>
+      
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+            <input type="checkbox" data-alarm-toggle="al-lead" checked="" class="alarm-toggle accent-[var(--primary)] shrink-0">
+            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">+60s 편차 ≥ 3°C</span>
+            <span class="truncate">경로적분 +60s 고스트 이탈 경보 — 화력 선제 조절</span>
+          </label>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>
+            <button data-alarm-del="al-lead" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
+          </div>
+        </div>
+      </div>
+            <div class="pt-2 border-t border-[var(--border)] grid grid-cols-12 gap-1.5 items-center text-xs">
+              <select id="newAlarmType" class="col-span-4 px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)]">
+                <option value="bt">BT 도달(°C)</option>
+                <option value="dev_s">1C 후(초)</option>
+                <option value="dtr">DTR(%)</option>
+              </select>
+              <input id="newAlarmVal" type="number" placeholder="값" value="195" class="col-span-2 px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] tabular-nums">
+              <input id="newAlarmMsg" type="text" placeholder="안내 메시지" class="col-span-4 px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)]">
+              <button id="btnAddAlarm" class="col-span-2 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">추가</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: HISTORY & ALOG ==================== -->
+    <section id="tab-history" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold">Artisan `.alog` 파일 불러오기 &amp; 내보내기</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">기존 아티산 로그(`.alog`)를 선택하면 BT/ET/RoR/이벤트를 자동 파싱해 배치 히스토리에 추가합니다.</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <label class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer hover:opacity-90 transition">
+            .alog 파일 선택 (복수)
+            <input id="inputAlogFiles" type="file" accept=".alog,.txt" multiple="" class="hidden">
+          </label>
+          <button id="btnExportEcountAll" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition">전체 이카운트 ERP CSV</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-semibold">저장된 배치 목록</h3>
+              <p class="text-xs text-[var(--muted-foreground)]">체크박스로 2~3개 선택 시 다중 오버레이 비교</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="compareCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] font-semibold tabular-nums">비교 2/3</span>
+              <button id="btnClearCompare" class="text-xs px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">초기화</button>
+              <span id="batchCountBadge" class="text-xs text-[var(--muted-foreground)]">2건</span>
+            </div>
+          </div>
+          <div id="batchList" class="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+            <div class="flex items-start gap-2 p-3 rounded-xl border transition
+              border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+              <label class="pt-0.5 cursor-pointer shrink-0 flex items-center gap-1" title="다중 오버레이 비교 선택 (최대 3개)">
+                <input type="checkbox" data-cmp="master-sample-01" checked="" class="cmp-chk accent-[var(--primary)]">
+                <span class="w-2.5 h-2.5 rounded-full inline-block" style="background: #1d4ed8"></span>
+              </label>
+              <button data-batch="master-sample-01" class="batch-item flex-1 text-left min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold truncate">★ 에티오피아 예가체프 G1 (마스터 샘플)</span>
+                  <span class="text-xs font-mono text-[var(--muted-foreground)] shrink-0">2026-12-04</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1 text-xs text-[var(--muted-foreground)] tabular-nums flex-wrap">
+                  <span>10:30</span><span>·</span>
+                  <span>DTR 19.8%</span><span>·</span>
+                  <span>AUC 633</span><span>·</span>
+                  <span>감량 14.2%</span>
+                </div>
+              </button>
+            </div>
+          
+            <div class="flex items-start gap-2 p-3 rounded-xl border transition
+              border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+              <label class="pt-0.5 cursor-pointer shrink-0 flex items-center gap-1" title="다중 오버레이 비교 선택 (최대 3개)">
+                <input type="checkbox" data-cmp="sample-bright-02" checked="" class="cmp-chk accent-[var(--primary)]">
+                <span class="w-2.5 h-2.5 rounded-full inline-block" style="background: #b45309"></span>
+              </label>
+              <button data-batch="sample-bright-02" class="batch-item flex-1 text-left min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold truncate">에티오피아 예가체프 G1 (고화력 산미형)</span>
+                  <span class="text-xs font-mono text-[var(--muted-foreground)] shrink-0">2026-12-04</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1 text-xs text-[var(--muted-foreground)] tabular-nums flex-wrap">
+                  <span>09:50</span><span>·</span>
+                  <span>DTR 19.3%</span><span>·</span>
+                  <span>AUC 649</span><span>·</span>
+                  <span>감량 13.6%</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <!-- Mode Switcher when compare >= 2 -->
+          <div id="historyViewSwitch" class="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)] flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <button id="btnModeCompare" class="text-xs px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">다중 오버레이 비교</button>
+              <button id="btnModeSingle" class="text-xs px-3 py-1.5 rounded-lg font-semibold border border-[var(--border)] bg-[var(--background)]">단일 상세 보기</button>
+            </div>
+            <div id="compareControls" class="flex items-center gap-2 flex-wrap text-xs">
+              <label class="inline-flex items-center gap-1">
+                <span class="text-[var(--muted-foreground)]">정렬</span>
+                <select id="selectCompareAlign" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-semibold">
+                  <option value="charge">투입(CHARGE) 기준</option>
+                  <option value="fc">1차 크랙(FC) 기준</option>
+                </select>
+              </label>
+              <label class="inline-flex items-center gap-1 cursor-pointer">
+                <input id="chkCompareBT" type="checkbox" checked="" class="accent-[var(--primary)]">
+                <span>BT</span>
+              </label>
+              <label class="inline-flex items-center gap-1 cursor-pointer">
+                <input id="chkCompareRoR" type="checkbox" checked="" class="accent-[var(--primary)]">
+                <span>RoR</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Multi-Batch Overlay Compare View -->
+          <div id="batchCompareView" class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div id="compareLegend" class="flex items-center gap-3 flex-wrap">
+        <span class="inline-flex items-center gap-1.5 font-semibold">
+          <span class="w-3 h-3 rounded-full inline-block" style="background: #1d4ed8"></span>
+          <span>#1 OZ5-MASTER-01 (에티오피아 예가체프 G1 (마…)</span>
+        </span>
+      
+        <span class="inline-flex items-center gap-1.5 font-semibold">
+          <span class="w-3 h-3 rounded-full inline-block" style="background: #b45309"></span>
+          <span>#2 OZ5-BRIGHT-02 (에티오피아 예가체프 G1 (고…)</span>
+        </span>
+      <span class="text-[var(--muted-foreground)]">(실선 BT · 점선 RoR)</span></div>
+              <span id="compareCrosshairReadout" class="font-mono text-[var(--muted-foreground)] tabular-nums">차트 위 마우스 호버로 시점별 ΔBT 비교</span>
+            </div>
+            <div class="w-full overflow-x-auto">
+              <canvas id="compareChart" height="2240" class="min-w-[460px] cursor-crosshair" width="1360"></canvas>
+            </div>
+            <div id="compareMetricsTable" class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border)] text-left">
+              <th class="py-2 pr-3 text-[var(--muted-foreground)]">비교 항목</th>
+              
+                <th class="py-2 pr-3 font-bold">
+                  <span class="inline-block w-2 h-2 rounded-full mr-1" style="background: #1d4ed8"></span>
+                  #1 OZ5-MASTER-01 (기준)
+                </th>
+              
+                <th class="py-2 pr-3 font-bold">
+                  <span class="inline-block w-2 h-2 rounded-full mr-1" style="background: #b45309"></span>
+                  #2 OZ5-BRIGHT-02
+                </th>
+              
+            </tr>
+          </thead>
+          <tbody>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">총 시간</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">10:30</td><td class="py-1.5 pr-3 tabular-nums font-medium">09:50 <span class="text-[var(--muted-foreground)]">(-00:40)</span></td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">터닝포인트 (TP)</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">01:06 / 106.47°C</td><td class="py-1.5 pr-3 tabular-nums font-medium">01:00 / 109.58°C</td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">DE (옐로우)</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">06:00</td><td class="py-1.5 pr-3 tabular-nums font-medium">05:32 <span class="text-[var(--muted-foreground)]">(-00:28)</span></td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">1차 크랙 (1C)</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">08:25</td><td class="py-1.5 pr-3 tabular-nums font-medium">07:56 <span class="text-[var(--muted-foreground)]">(-00:29)</span></td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">배출 온도 (BT)</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">204.31°C</td><td class="py-1.5 pr-3 tabular-nums font-medium">211.63°C <span class="text-[var(--muted-foreground)]">(+7.3°C)</span></td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">DTR (디벨롭)</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">19.8% (02:05)</td><td class="py-1.5 pr-3 tabular-nums font-medium">19.3% (01:54) <span class="text-[var(--muted-foreground)]">(-0.5%)</span></td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">AUC 누적열량</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">633</td><td class="py-1.5 pr-3 tabular-nums font-medium">649 <span class="text-[var(--muted-foreground)]">(+16.0)</span></td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">구간 비율 (건:마:디)</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">57.1% : 23% : 19.8%</td><td class="py-1.5 pr-3 tabular-nums font-medium">56.3% : 24.4% : 19.3%</td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">감량률 (%)</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">14.2%</td><td class="py-1.5 pr-3 tabular-nums font-medium">13.6% <span class="text-[var(--muted-foreground)]">(-0.6%)</span></td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">자동 진단</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">밸런스 적정 (DTR 14~25%)</td><td class="py-1.5 pr-3 tabular-nums font-medium">밸런스 적정 (DTR 14~25%)</td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">QC 커핑 총점</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">미평가</td><td class="py-1.5 pr-3 tabular-nums font-medium">미평가</td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">QC 세부 (향/산/단/바/밸)</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">-</td><td class="py-1.5 pr-3 tabular-nums font-medium">-</td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">테이스팅 노트</td>
+                <td class="py-1.5 pr-3 tabular-nums font-medium">-</td><td class="py-1.5 pr-3 tabular-nums font-medium">-</td>
+              </tr>
+            
+          </tbody>
+        </table>
+      </div>
+          </div>
+
+          <!-- Single Batch Detail View -->
+          <div id="batchDetailEmpty" class="text-xs text-[var(--muted-foreground)] py-16 text-center hidden">왼쪽에서 배치를 선택하면 상세 프로파일과 내보내기 버튼이 표시됩니다.</div>
+          <div id="batchDetailView" class="hidden space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border)] pb-3">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 id="detailTitle" class="text-base font-bold"></h3>
+                  <span id="detailCode" class="text-xs px-2 py-0.5 rounded bg-[var(--secondary)] font-mono"></span>
+                  <span id="detailDiag" class="text-xs px-2 py-0.5 rounded border border-[var(--border)]"></span>
+                </div>
+                <p id="detailSub" class="text-xs text-[var(--muted-foreground)] mt-1"></p>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button id="btnToggleMaster" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">마스터 지정</button>
+                <button id="btnExportObsidian" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">Obsidian .md</button>
+                <button id="btnExportDetailCSV" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">상세 CSV</button>
+                <button id="btnDeleteBatch" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:opacity-80">삭제</button>
+              </div>
+            </div>
+            <div id="detailMetricsGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs"></div>
+            <div class="w-full overflow-x-auto">
+              <canvas id="detailChart" height="250" class="min-w-[460px]"></canvas>
+            </div>
+            <div id="detailEventsTable" class="overflow-x-auto"></div>
+
+            <!-- Cupping / QC Score Card -->
+            <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="text-xs font-bold">커핑 / QC 평가 (SCA 100점 환산)</h4>
+                <span id="qcTotalDisplay" class="text-sm font-bold tabular-nums px-2.5 py-0.5 rounded-full bg-[var(--secondary)]">미평가</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                <label class="space-y-1">
+                  <span class="text-[var(--muted-foreground)] block">향미 (0~10)</span>
+                  <input id="qcFlavor" type="number" min="0" max="10" step="0.25" value="7.5" class="qc-input w-full px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] tabular-nums">
+                </label>
+                <label class="space-y-1">
+                  <span class="text-[var(--muted-foreground)] block">산미 (0~10)</span>
+                  <input id="qcAcidity" type="number" min="0" max="10" step="0.25" value="7.5" class="qc-input w-full px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] tabular-nums">
+                </label>
+                <label class="space-y-1">
+                  <span class="text-[var(--muted-foreground)] block">단맛 (0~10)</span>
+                  <input id="qcSweetness" type="number" min="0" max="10" step="0.25" value="7.5" class="qc-input w-full px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] tabular-nums">
+                </label>
+                <label class="space-y-1">
+                  <span class="text-[var(--muted-foreground)] block">바디 (0~10)</span>
+                  <input id="qcBody" type="number" min="0" max="10" step="0.25" value="7.5" class="qc-input w-full px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] tabular-nums">
+                </label>
+                <label class="space-y-1">
+                  <span class="text-[var(--muted-foreground)] block">밸런스 (0~10)</span>
+                  <input id="qcBalance" type="number" min="0" max="10" step="0.25" value="7.5" class="qc-input w-full px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] tabular-nums">
+                </label>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="qcNotes" type="text" placeholder="테이스팅 노트 (예: 자스민, 복숭아, 깔끔한 단맛, 여운 좋음)" class="flex-1 text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <button id="btnSaveQC" class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition shrink-0">QC 저장</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: INVENTORY ==================== -->
+    <section id="tab-inventory" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <h2 class="text-sm font-bold">생두 Lot 신규 입고</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+          <label class="space-y-1 lg:col-span-2">
+            <span class="text-xs text-[var(--muted-foreground)] block">생두 품명</span>
+            <input id="lotName" type="text" placeholder="예: 에티오피아 예가체프 코체레 G1" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          </label>
+          <label class="space-y-1">
+            <span class="text-xs text-[var(--muted-foreground)] block">산지 / 가공</span>
+            <input id="lotOrigin" type="text" placeholder="워시드" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          </label>
+          <label class="space-y-1">
+            <span class="text-xs text-[var(--muted-foreground)] block">입고 중량 (g)</span>
+            <input id="lotWeight" type="number" min="100" step="500" value="20000" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+          </label>
+          <label class="space-y-1">
+            <span class="text-xs text-[var(--muted-foreground)] block">단가 (원/kg)</span>
+            <input id="lotCost" type="number" min="0" step="500" value="18500" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+          </label>
+          <button id="btnAddLot" class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Lot 등록</button>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold">보유 생두 Lot 현황 (배치 저장 시 자동 차감)</h3>
+          <span id="lotTotalSummary" class="text-xs text-[var(--muted-foreground)] tabular-nums">총 2개 Lot · 잔여 49.00 kg</span>
+        </div>
+        <div id="lotList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold">에티오피아 예가체프 코체레 G1</div>
+                <div class="text-xs text-[var(--muted-foreground)]">에티오피아 / 워시드 · 입고 2026-12-04 · 18,500원/kg</div>
+              </div>
+              <button data-del-lot="lot-1" class="del-lot-btn text-xs text-[var(--error)] px-2 py-0.5 rounded hover:bg-[var(--secondary)]">삭제</button>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs tabular-nums">
+                <span>잔여 <strong>19.00 kg</strong> / 20.00 kg</span><span>95%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
+                <div class="h-full rounded-full bg-[var(--primary)]" style="width: 95%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold">콜롬비아 우일라 수프리모</div>
+                <div class="text-xs text-[var(--muted-foreground)]">콜롬비아 / 워시드 · 입고 2026-12-04 · 14,800원/kg</div>
+              </div>
+              <button data-del-lot="lot-2" class="del-lot-btn text-xs text-[var(--error)] px-2 py-0.5 rounded hover:bg-[var(--secondary)]">삭제</button>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs tabular-nums">
+                <span>잔여 <strong>30.00 kg</strong> / 30.00 kg</span><span>100%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
+                <div class="h-full rounded-full bg-[var(--primary)]" style="width: 100%"></div>
+              </div>
+            </div>
+          </div></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: COST & PRODUCTION REPORT ==================== -->
+    <section id="tab-report" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold">로스팅 원가 · 감량률 · 생산 리포트</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">생두 단가와 실제 감량률을 반영해 원두 kg당 제조원가와 마진율을 자동 산출합니다.</p>
+        </div>
+        <div class="flex items-end gap-2.5 flex-wrap text-xs">
+          <label class="space-y-1">
+            <span class="text-[var(--muted-foreground)] block">기본 생두 단가 (원/kg)</span>
+            <input id="reportDefaultCost" type="number" min="0" step="500" value="17500" class="w-32 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+          </label>
+          <label class="space-y-1">
+            <span class="text-[var(--muted-foreground)] block">기준 판매가 (원/kg)</span>
+            <input id="reportSellPrice" type="number" min="0" step="1000" value="38000" class="w-32 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+          </label>
+          <button id="btnExportCostCSV" class="font-semibold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">원가 리포트 CSV</button>
+        </div>
+      </div>
+
+      <div id="reportKpiGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+          <div class="text-xs text-[var(--muted-foreground)]">총 생산 실적</div>
+          <div class="text-xl font-bold tabular-nums mt-1">1.72 kg</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">2배치 · 투입 2.00 kg</div>
+        </div>
+      
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+          <div class="text-xs text-[var(--muted-foreground)]">평균 감량률</div>
+          <div class="text-xl font-bold tabular-nums mt-1">13.90%</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">수율 86.1%</div>
+        </div>
+      
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+          <div class="text-xs text-[var(--muted-foreground)]">평균 원두 원가</div>
+          <div class="text-xl font-bold tabular-nums mt-1">20,325원/kg</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">생두 대비 +2,825원</div>
+        </div>
+      
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+          <div class="text-xs text-[var(--muted-foreground)]">추정 평균 마진율</div>
+          <div class="text-xl font-bold tabular-nums mt-1">46.5%</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">총 원가 35,000원</div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <h3 class="text-xs font-semibold">배치별 제조원가 · 감량률 · QC 통합표</h3>
+        <div id="reportTableWrap" class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border)] text-left text-[var(--muted-foreground)]">
+              <th class="py-2 pr-3">일자</th>
+              <th class="py-2 pr-3">배치 / 원두명</th>
+              <th class="py-2 pr-3">투입→배출</th>
+              <th class="py-2 pr-3">감량률</th>
+              <th class="py-2 pr-3">생두 단가</th>
+              <th class="py-2 pr-3">원두 원가/kg</th>
+              <th class="py-2 pr-3">마진율</th>
+              <th class="py-2">QC 점수</th>
+            </tr>
+          </thead>
+          <tbody>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-2 pr-3 font-mono tabular-nums whitespace-nowrap">2026-12-04</td>
+                <td class="py-2 pr-3 font-medium">에티오피아 예가체프 G1 (마스터 샘플) <span class="text-[var(--muted-foreground)] font-mono">(OZ5-MASTER-01)</span></td>
+                <td class="py-2 pr-3 tabular-nums whitespace-nowrap">1.00 → 0.86 kg</td>
+                <td class="py-2 pr-3 tabular-nums">14.2%</td>
+                <td class="py-2 pr-3 tabular-nums">17,500원</td>
+                <td class="py-2 pr-3 font-bold tabular-nums">20,396원</td>
+                <td class="py-2 pr-3 tabular-nums">46.3%</td>
+                <td class="py-2 tabular-nums">-</td>
+              </tr>
+            
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-2 pr-3 font-mono tabular-nums whitespace-nowrap">2026-12-04</td>
+                <td class="py-2 pr-3 font-medium">에티오피아 예가체프 G1 (고화력 산미형) <span class="text-[var(--muted-foreground)] font-mono">(OZ5-BRIGHT-02)</span></td>
+                <td class="py-2 pr-3 tabular-nums whitespace-nowrap">1.00 → 0.86 kg</td>
+                <td class="py-2 pr-3 tabular-nums">13.6%</td>
+                <td class="py-2 pr-3 tabular-nums">17,500원</td>
+                <td class="py-2 pr-3 font-bold tabular-nums">20,255원</td>
+                <td class="py-2 pr-3 tabular-nums">46.7%</td>
+                <td class="py-2 tabular-nums">-</td>
+              </tr>
+            
+          </tbody>
+        </table>
+      </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 right-4 hidden px-4 py-2.5 rounded-xl bg-[var(--foreground)] text-[var(--background)] text-xs font-semibold shadow-lg z-50"></div>
+
+  <script>
+    // ==================== STATE & STORAGE ====================
+    const STORAGE_KEY = "roast_cockpit_ozturk5kg_v2";
+    const DEFAULT_GAS_PRESETS = [
+      { label: "풀가스", level: 100 },
+      { label: "15가스", level: 82 },
+      { label: "12.5가스", level: 65 },
+      { label: "10가스", level: 48 },
+      { label: "최저", level: 22 },
+      { label: "OFF", level: 0 },
+    ];
+    const DEFAULT_DAMPER_PRESETS = [
+      { label: "50댐", level: 50 },
+      { label: "70댐", level: 70 },
+      { label: "90댐", level: 90 },
+      { label: "풀댐", level: 100 },
+    ];
+
+    function fmtMMSS(sec) {
+      if (sec == null || isNaN(sec)) return "-";
+      const sign = sec < 0 ? "-" : "";
+      const s = Math.abs(Math.round(sec));
+      return `${sign}${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    }
+
+    function computeRoRSeries(points, spanSec = 30) {
+      for (let i = 0; i < points.length; i++) {
+        const cur = points[i];
+        let prevIdx = i;
+        while (prevIdx > 0 && cur.t - points[prevIdx].t < spanSec) prevIdx--;
+        const dt = cur.t - points[prevIdx].t;
+        if (dt >= 5) {
+          cur.ror = +(((cur.bt - points[prevIdx].bt) / dt) * 60).toFixed(2);
+          cur.etRor = +(((cur.et - points[prevIdx].et) / dt) * 60).toFixed(2);
+        } else {
+          cur.ror = 0;
+          cur.etRor = 0;
+        }
+      }
+      for (let i = 1; i < points.length - 1; i++) {
+        points[i].ror = +((points[i - 1].ror + points[i].ror + points[i + 1].ror) / 3).toFixed(2);
+      }
+    }
+
+    function computeAUC(points, baseTemp = 100) {
+      if (!points || points.length < 2) return 0;
+      let area = 0;
+      for (let i = 1; i < points.length; i++) {
+        if (points[i].t < 0) continue;
+        const dtMin = (points[i].t - points[i - 1].t) / 60;
+        const avgAbove = Math.max(0, ((points[i].bt + points[i - 1].bt) / 2) - baseTemp);
+        area += avgAbove * dtMin;
+      }
+      return Math.round(area);
+    }
+
+    function interpolateAt(points, t) {
+      if (!points || !points.length) return { bt: 0, et: 0, ror: 0 };
+      if (t <= points[0].t) return points[0];
+      const last = points[points.length - 1];
+      if (t >= last.t) return last;
+      for (let i = 1; i < points.length; i++) {
+        if (points[i].t >= t) {
+          const p0 = points[i - 1], p1 = points[i];
+          const r = (t - p0.t) / Math.max(0.001, p1.t - p0.t);
+          return {
+            bt: +(p0.bt + (p1.bt - p0.bt) * r).toFixed(2),
+            et: +(p0.et + (p1.et - p0.et) * r).toFixed(2),
+            ror: +(p0.ror + (p1.ror - p0.ror) * r).toFixed(2),
+          };
+        }
+      }
+      return last;
+    }
+
+    function calcMetrics(points, events, chargeW, dropW) {
+      const roastPts = (points || []).filter(p => p.t >= 0);
+      const dropEv = events.find(e => e.type === "DROP");
+      const deEv = events.find(e => e.type === "DE");
+      const fcEv = events.find(e => e.type === "FC");
+      const totalS = dropEv ? dropEv.t : (roastPts.length ? roastPts[roastPts.length - 1].t : 0);
+
+      let tp = null;
+      for (const p of roastPts) {
+        if (p.t > 180) break;
+        if (!tp || p.bt < tp.bt) tp = p;
+      }
+
+      const dryS = deEv ? deEv.t : null;
+      const fcS = fcEv ? fcEv.t : null;
+      const devS = fcS != null && totalS > fcS ? totalS - fcS : 0;
+      const dtr = totalS > 0 && devS > 0 ? +((devS / totalS) * 100).toFixed(1) : 0;
+      const dryingPct = totalS > 0 && dryS != null ? +((dryS / totalS) * 100).toFixed(1) : 0;
+      const maillardPct = totalS > 0 && dryS != null && fcS != null ? +(((fcS - dryS) / totalS) * 100).toFixed(1) : 0;
+      const lossRate = chargeW > 0 && dropW > 0 ? +(((chargeW - dropW) / chargeW) * 100).toFixed(2) : null;
+      const auc = computeAUC(roastPts, 100);
+
+      let diagnosis = "정상 프로파일";
+      if (dtr > 0 && dtr < 14) diagnosis = "언더디벨롭 주의 (DTR < 14%)";
+      else if (dtr > 25) diagnosis = "베이크드 주의 (DTR > 25%)";
+      else if (dtr >= 14 && dtr <= 25) diagnosis = "밸런스 적정 (DTR 14~25%)";
+
+      return {
+        total_s: totalS,
+        tp_s: tp ? tp.t : null,
+        tp_bt: tp ? tp.bt : null,
+        dry_s: dryS,
+        fc_s: fcS,
+        dev_s: devS,
+        dtr,
+        drying_pct: dryingPct,
+        maillard_pct: maillardPct,
+        drop_bt: roastPts.length ? roastPts[roastPts.length - 1].bt : null,
+        loss_rate_pct: lossRate,
+        auc,
+        diagnosis,
+      };
+    }
+
+    function generateSampleMasterBatch() {
+      const pts = [];
+      let bt = 158.0, et = 192.0;
+      for (let t = 0; t <= 630; t += 2) {
+        if (t < 82) {
+          const pull = -0.029 * (bt - 99.2) * Math.exp(-t / 52.0) * 2.2;
+          const gain = (0.045 + 0.82 * 0.14) * (t / 82.0);
+          bt += (pull + gain) * 2;
+        } else {
+          const gas = t < 360 ? 82 : t < 505 ? 65 : t < 580 ? 22 : 0;
+          const damp = t < 360 ? 70 : t < 505 ? 90 : 100;
+          const gasDrive = (gas / 100) * 0.225;
+          const dampCool = ((damp - 60) / 100) * 0.045;
+          const drag = Math.max(0, (bt - 100) / 140) * 0.085;
+          const exo = bt >= 182 && bt <= 192 ? 0.015 : 0;
+          bt += Math.max(0.03, 0.085 + gasDrive - dampCool - drag + exo) * 2;
+        }
+        et += ((bt + 28) - et) * 0.12;
+        pts.push({ t, bt: +bt.toFixed(2), et: +et.toFixed(2), ror: 0, etRor: 0 });
+      }
+      computeRoRSeries(pts, 30);
+      const events = [
+        { id: "e1", t: 0, type: "CHARGE", label: "투입", bt: pts[0].bt },
+        { id: "e2", t: 360, type: "DE", label: "DE 160°C", bt: interpolateAt(pts, 360).bt },
+        { id: "e3", t: 505, type: "FC", label: "1차 크랙", bt: interpolateAt(pts, 505).bt },
+        { id: "e4", t: 580, type: "GAS_OFF", label: "가스 OFF", bt: interpolateAt(pts, 580).bt },
+        { id: "e5", t: 630, type: "DROP", label: "배출", bt: pts[pts.length - 1].bt },
+      ];
+      const metrics = calcMetrics(pts, events, 1000, 858);
+      return {
+        id: "master-sample-01",
+        batch_code: "OZ5-MASTER-01",
+        roast_date: new Date().toISOString().slice(0, 10),
+        roast_time: "09:30",
+        bean_name: "에티오피아 예가체프 G1 (마스터 샘플)",
+        charge_weight_g: 1000,
+        drop_weight_g: 858,
+        loss_rate_pct: 14.2,
+        is_master: true,
+        roast_notes: "기준 마스터 프로파일 (고스트 커브용)",
+        points: pts,
+        events,
+        metrics,
+      };
+    }
+
+    function generateSampleComparisonBatch() {
+      const pts = [];
+      let bt = 162.0, et = 198.0;
+      for (let t = 0; t <= 590; t += 2) {
+        if (t < 76) {
+          const pull = -0.031 * (bt - 102.0) * Math.exp(-t / 48.0) * 2.2;
+          const gain = (0.05 + 0.90 * 0.145) * (t / 76.0);
+          bt += (pull + gain) * 2;
+        } else {
+          const gas = t < 330 ? 92 : t < 475 ? 70 : t < 545 ? 25 : 0;
+          const damp = t < 330 ? 65 : t < 475 ? 85 : 100;
+          const gasDrive = (gas / 100) * 0.23;
+          const dampCool = ((damp - 60) / 100) * 0.045;
+          const drag = Math.max(0, (bt - 100) / 140) * 0.085;
+          const exo = bt >= 182 && bt <= 192 ? 0.015 : 0;
+          bt += Math.max(0.03, 0.088 + gasDrive - dampCool - drag + exo) * 2;
+        }
+        et += ((bt + 30) - et) * 0.12;
+        pts.push({ t, bt: +bt.toFixed(2), et: +et.toFixed(2), ror: 0, etRor: 0 });
+      }
+      computeRoRSeries(pts, 30);
+      const events = [
+        { id: "c1", t: 0, type: "CHARGE", label: "투입", bt: pts[0].bt },
+        { id: "c2", t: 332, type: "DE", label: "DE 160°C", bt: interpolateAt(pts, 332).bt },
+        { id: "c3", t: 476, type: "FC", label: "1차 크랙", bt: interpolateAt(pts, 476).bt },
+        { id: "c4", t: 546, type: "GAS_OFF", label: "가스 OFF", bt: interpolateAt(pts, 546).bt },
+        { id: "c5", t: 590, type: "DROP", label: "배출", bt: pts[pts.length - 1].bt },
+      ];
+      const metrics = calcMetrics(pts, events, 1000, 864);
+      return {
+        id: "sample-bright-02",
+        batch_code: "OZ5-BRIGHT-02",
+        roast_date: new Date().toISOString().slice(0, 10),
+        roast_time: "10:15",
+        bean_name: "에티오피아 예가체프 G1 (고화력 산미형)",
+        charge_weight_g: 1000,
+        drop_weight_g: 864,
+        loss_rate_pct: 13.6,
+        is_master: false,
+        roast_notes: "초반 화력 상향 · 빠른 1C · 산미 강조 테스트",
+        points: pts,
+        events,
+        metrics,
+      };
+    }
+
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("roast_cockpit_ozturk5kg_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.batches)) {
+            if (parsed.batches.length === 1 && parsed.batches[0].id === "master-sample-01") {
+              parsed.batches.push(generateSampleComparisonBatch());
+            }
+            return parsed;
+          }
+        }
+      } catch (_) {}
+      return {
+        batches: [generateSampleMasterBatch(), generateSampleComparisonBatch()],
+        lots: [
+          { id: "lot-1", name: "에티오피아 예가체프 코체레 G1", origin: "에티오피아 / 워시드", received_date: new Date().toISOString().slice(0, 10), initial_weight_g: 20000, remaining_weight_g: 19000, unit_cost_krw: 18500 },
+          { id: "lot-2", name: "콜롬비아 우일라 수프리모", origin: "콜롬비아 / 워시드", received_date: new Date().toISOString().slice(0, 10), initial_weight_g: 30000, remaining_weight_g: 30000, unit_cost_krw: 14800 },
+        ],
+      };
+    }
+
+    let store = loadStore();
+    function saveStore() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {} }
+
+    // ==================== ARTISAN 3-STATE LIVE ENGINE ====================
+    // mode: "off" | "monitor" (ON: live data collection) | "recording" (REC: logging roast) | "dropped"
+    const live = {
+      mode: "off",
+      speed: 1,
+      timer: null,
+      monitorT: 0,     // seconds since ON
+      roastT: 0,       // seconds since CHARGE/REC
+      bt: 158.0,
+      et: 192.0,
+      gasPct: 85.0,
+      damperPct: 65.0,
+      chargeTemp: 158.0,
+      chargeWeight: 1000,
+      hopperDropped: false, // physical bean drop flag for auto-charge detection
+      monitorPoints: [],    // pre-charge live telemetry
+      points: [],           // recording telemetry (t >= 0)
+      events: [],
+      tp: null,
+      autoTpMarked: false,
+      autoDryMarked: false,
+      autoDropPrompted: false,
+      hoverX: null,
+    };
+
+    function gaussNoise(std) {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v) * std;
+    }
+
+    function getRorSpan() {
+      return Number(document.getElementById("selectRorSpan").value) || 30;
+    }
+
+    function stepPhysics(dt) {
+      const noiseBT = gaussNoise(0.05);
+      const noiseET = gaussNoise(0.09);
+
+      if (live.mode === "monitor") {
+        live.monitorT += dt;
+        if (live.hopperDropped) {
+          // Simulate sudden bean drop cooling in drum -> triggers Auto-CHARGE!
+          live.bt -= 2.4 * dt;
+          live.et -= 1.1 * dt;
+        } else {
+          const targetBT = live.chargeTemp + (live.gasPct - 60) * 0.08;
+          live.bt += (targetBT - live.bt) * 0.05 * dt + noiseBT;
+          const targetET = live.bt + 32 + live.gasPct * 0.12 - (live.damperPct - 60) * 0.1;
+          live.et += (targetET - live.et) * 0.06 * dt + noiseET;
+        }
+        const pt = { t: +live.monitorT.toFixed(1), bt: +live.bt.toFixed(2), et: +live.et.toFixed(2), ror: 0, etRor: 0 };
+        live.monitorPoints.push(pt);
+        if (live.monitorPoints.length > 240) live.monitorPoints.shift();
+        computeRoRSeries(live.monitorPoints, getRorSpan());
+
+        // Artisan Auto-CHARGE Detection: rapid BT drop >= 3.5°C within last 3 seconds
+        if (document.getElementById("chkAutoCharge").checked && live.monitorPoints.length >= 4) {
+          const pNow = live.monitorPoints[live.monitorPoints.length - 1];
+          const pPrev = live.monitorPoints[live.monitorPoints.length - 4];
+          if (pPrev.bt - pNow.bt >= 3.5) {
+            enterRecordingMode(true, "자동 투입 감지 (BT 급강하)");
+          }
+        }
+        return;
+      }
+
+      if (live.mode !== "recording") return;
+      live.roastT += dt;
+      const t = live.roastT;
+      const massFactor = Math.pow(1000 / Math.max(300, live.chargeWeight), 0.35);
+
+      if (t < 82) {
+        const tpTarget = 98.5 + (live.chargeTemp - 155) * 0.25;
+        const pull = -0.029 * (live.bt - tpTarget) * Math.exp(-t / 52) * 2.2;
+        const gain = (0.045 + (live.gasPct / 100) * 0.14) * (t / 82) * massFactor;
+        live.bt += (pull + gain) * dt;
+      } else {
+        const gasDrive = (live.gasPct / 100) * 0.225;
+        const dampCool = ((live.damperPct - 60) / 100) * 0.045;
+        const drag = Math.max(0, (live.bt - 100) / 140) * 0.085;
+        const exo = live.bt >= 182 && live.bt <= 192 ? 0.015 : 0;
+        const rate = Math.max(0.03, (0.085 + gasDrive - dampCool - drag + exo) * massFactor);
+        live.bt += rate * dt;
+      }
+
+      const etTarget = live.bt + 22 + live.gasPct * 0.28 - live.damperPct * 0.12;
+      live.et += (etTarget - live.et) * 0.08 * dt;
+
+      const pt = { t: +t.toFixed(1), bt: +(live.bt + noiseBT).toFixed(2), et: +(live.et + noiseET).toFixed(2), ror: 0, etRor: 0 };
+      live.points.push(pt);
+      computeRoRSeries(live.points, getRorSpan());
+
+      // Auto-TP detection (when BT starts rising after reaching minimum in first 180s)
+      if (t <= 180) {
+        if (!live.tp || pt.bt < live.tp.bt) live.tp = { t: pt.t, bt: pt.bt };
+        if (!live.autoTpMarked && t >= 45 && live.tp && pt.bt - live.tp.bt >= 1.2) {
+          live.autoTpMarked = true;
+          live.events.push({
+            id: "ev-tp-" + Date.now(),
+            t: Math.round(live.tp.t),
+            type: "TP",
+            label: "TP (자동)",
+            bt: +live.tp.bt.toFixed(1),
+          });
+          renderTimeline();
+          showToast(`터닝포인트 자동 감지: ${fmtMMSS(live.tp.t)} / ${live.tp.bt.toFixed(1)}°C`);
+        }
+      }
+
+      // Auto-DRY (DE) detection
+      const dryTarget = parseFloat(document.getElementById("inputDryTemp").value) || 160;
+      if (document.getElementById("chkAutoDry").checked && !live.autoDryMarked && t > 120 && pt.bt >= dryTarget) {
+        if (!live.events.some(e => e.type === "DE")) {
+          live.autoDryMarked = true;
+          addEvent("DE", `DE ${dryTarget}°C (자동)`);
+        }
+      }
+
+      // Auto-DROP suggestion after 1C when reaching typical drop temp (>= 206°C) or sudden drop
+      if (document.getElementById("chkAutoDrop").checked && !live.autoDropPrompted && live.events.some(e => e.type === "FC") && pt.bt >= 206) {
+        live.autoDropPrompted = true;
+        showStatusBanner(
+          `배출 시점 도달 감지 (BT ${pt.bt.toFixed(1)}°C) — 지금 배출(DROP)하시겠습니까?`,
+          `<button id="btnQuickDropNow" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">지금 배출 (Space)</button>`
+        );
+        const qBtn = document.getElementById("btnQuickDropNow");
+        if (qBtn) qBtn.addEventListener("click", () => triggerDrop());
+      }
+    }
+
+    function startLoop() {
+      stopLoop();
+      live.timer = setInterval(() => {
+        for (let i = 0; i < live.speed; i++) stepPhysics(1.0);
+        renderLiveUI();
+      }, 1000);
+    }
+
+    function stopLoop() {
+      if (live.timer) { clearInterval(live.timer); live.timer = null; }
+    }
+
+    // INSTANT REACTION: Enter Monitor (Data Collection) Mode immediately
+    function enterMonitorMode() {
+      live.chargeTemp = parseFloat(document.getElementById("inputChargeTemp").value) || 158;
+      live.chargeWeight = parseFloat(document.getElementById("inputChargeWeight").value) || 1000;
+      if (live.mode === "off" || live.mode === "dropped") {
+        live.bt = live.chargeTemp - 3;
+        live.et = live.chargeTemp + 29;
+        live.monitorT = 0;
+        live.monitorPoints = [{ t: 0, bt: +live.bt.toFixed(2), et: +live.et.toFixed(2), ror: 0, etRor: 0 }];
+      }
+      live.hopperDropped = false;
+      live.mode = "monitor";
+      document.getElementById("finishPanel").classList.add("hidden");
+      showStatusBanner(
+        `데이터 수집 모드(ON) 가동 중 — 실시간 예열 온도 수집 중입니다. [호퍼 생두 투하]로 자동 투입 감지를 테스트하거나 [⏺ 기록 시작]을 누르세요.`,
+        ""
+      );
+      renderLiveUI(); // Immediate 0ms visual feedback!
+      startLoop();
+      showToast("데이터 수집 모드(ON) 즉시 시작");
+    }
+
+    // INSTANT REACTION: Enter Recording Mode immediately
+    function enterRecordingMode(isAuto = false, reason = "") {
+      live.chargeTemp = parseFloat(document.getElementById("inputChargeTemp").value) || 158;
+      live.chargeWeight = parseFloat(document.getElementById("inputChargeWeight").value) || 1000;
+      if (live.mode === "off" || live.mode === "dropped") {
+        live.bt = live.chargeTemp;
+        live.et = live.chargeTemp + 34;
+      }
+      live.hopperDropped = false;
+      live.mode = "recording";
+      live.roastT = 0;
+      live.tp = null;
+      live.autoTpMarked = false;
+      live.autoDryMarked = false;
+      live.autoDropPrompted = false;
+      resetAlarmTriggers();
+      live.points = [{ t: 0, bt: +live.bt.toFixed(2), et: +live.et.toFixed(2), ror: 0, etRor: 0 }];
+      live.events = [];
+      document.getElementById("finishPanel").classList.add("hidden");
+      hideStatusBanner();
+
+      addEvent("CHARGE", isAuto ? "투입 (자동감지)" : "투입");
+      renderLiveUI(); // Immediate 0ms visual feedback!
+      startLoop();
+      showToast(reason ? `${reason} → 기록 모드(REC) 전환!` : "기록 모드(REC) 즉시 시작!");
+    }
+
+    function triggerDrop() {
+      if (live.mode !== "recording") return;
+      addEvent("DROP", "배출");
+      live.mode = "dropped";
+      stopLoop();
+      hideStatusBanner();
+      const defaultDrop = Math.round(live.chargeWeight * 0.855);
+      document.getElementById("inputDropWeight").value = defaultDrop;
+      updateFinishPreview();
+      document.getElementById("finishPanel").classList.remove("hidden");
+      renderLiveUI();
+    }
+
+    function stopAll() {
+      stopLoop();
+      live.mode = "off";
+      live.hopperDropped = false;
+      hideStatusBanner();
+      renderLiveUI();
+      showToast("수집/기록 중지 (OFF)");
+    }
+
+    function showStatusBanner(text, actionsHtml) {
+      const box = document.getElementById("statusBanner");
+      document.getElementById("statusBannerText").textContent = text;
+      document.getElementById("statusBannerActions").innerHTML = actionsHtml || "";
+      box.classList.remove("hidden");
+    }
+
+    function hideStatusBanner() {
+      document.getElementById("statusBanner").classList.add("hidden");
+    }
+
+    // ==================== CHART RENDERER (WITH CROSSHAIR) ====================
+    function getThemeColors() {
+      const s = getComputedStyle(document.documentElement);
+      const get = (v, fb) => (s.getPropertyValue(v).trim() || fb);
+      return {
+        fg: get("--foreground", "#1f2937"),
+        muted: get("--muted-foreground", "#6b7280"),
+        border: get("--border", "#e5e7eb"),
+        bt: get("--chart-1", "#e11d48"),
+        et: get("--chart-2", "#2563eb"),
+        ror: get("--chart-3", "#f59e0b"),
+        accent: get("--primary", "#111827"),
+      };
+    }
+
+    // ==================== PATH-INTEGRAL TRAJECTORY PREDICTOR ====================
+    function computePathIntegralForecast() {
+      if (live.mode !== "recording" || live.points.length < 10) return null;
+      const last = live.points[live.points.length - 1];
+      const t0 = last.t;
+      const bt0 = last.bt;
+      const rorNow = last.ror || 0;
+
+      // Compute RoR acceleration (2nd derivative dRoR/dt over last ~20s) for Crash/Flick detection
+      const prev20 = interpolateAt(live.points, Math.max(0, t0 - 20));
+      const rorAccelPerMin = t0 >= 25 ? +(((rorNow - prev20.ror) / 20) * 60).toFixed(2) : 0;
+
+      const massFactor = Math.pow(1000 / Math.max(300, live.chargeWeight), 0.35);
+
+      function integratePath(gasDelta) {
+        const g = Math.max(0, Math.min(100, live.gasPct + gasDelta));
+        const d = live.damperPct;
+        const pts = [{ t: t0, bt: bt0 }];
+        let bt = bt0;
+        let curRate = rorNow / 60; // °C/s observed momentum
+        for (let step = 2; step <= 120; step += 2) {
+          const ts = t0 + step;
+          // Physics drift model (Ozturk 5kg thermal inertia)
+          let physRate;
+          if (ts < 82) {
+            const tpTarget = 98.5 + (live.chargeTemp - 155) * 0.25;
+            const pull = -0.029 * (bt - tpTarget) * Math.exp(-ts / 52) * 2.2;
+            const gain = (0.045 + (g / 100) * 0.14) * (ts / 82) * massFactor;
+            physRate = pull + gain;
+          } else {
+            const gasDrive = (g / 100) * 0.225;
+            const dampCool = ((d - 60) / 100) * 0.045;
+            const drag = Math.max(0, (bt - 100) / 140) * 0.085;
+            const exo = bt >= 182 && bt <= 192 ? 0.015 : 0;
+            physRate = Math.max(0.02, (0.085 + gasDrive - dampCool - drag + exo) * massFactor);
+          }
+          // Path-integral momentum relaxation: observed momentum blends smoothly into physics model (tau = 28s)
+          const alpha = 1 - Math.exp(-2 / 28);
+          curRate = curRate + (physRate - curRate) * alpha;
+          bt += curRate * 2;
+          pts.push({ t: ts, bt: +bt.toFixed(2) });
+        }
+        return pts;
+      }
+
+      const center = integratePath(0);
+      const upper = integratePath(+15);
+      const lower = integratePath(-15);
+
+      // Extract +60s prediction & estimated 205°C drop crossing
+      const pred60 = center.find(p => p.t >= t0 + 60) || center[center.length - 1];
+      let drop205T = null;
+      if (bt0 >= 205) drop205T = t0;
+      else {
+        const cross = center.find(p => p.bt >= 205);
+        if (cross) drop205T = cross.t;
+        else if (center[center.length - 1].bt > bt0) {
+          const tailRate = (center[center.length - 1].bt - pred60.bt) / 60;
+          if (tailRate > 0.02) drop205T = Math.round(center[center.length - 1].t + (205 - center[center.length - 1].bt) / tailRate);
+        }
+      }
+
+      // RoR trend label
+      let rorTrend = "안정 하강";
+      if (t0 > 120) {
+        if (rorAccelPerMin <= -4.0) rorTrend = "Crash 급락 주의";
+        else if (rorAccelPerMin >= 2.8) rorTrend = "Flick 급상승 주의";
+      }
+
+      return { center, upper, lower, pred60, drop205T, rorAccelPerMin, rorTrend };
+    }
+
+    // ==================== SMART ALARM ENGINE (WEB AUDIO) ====================
+    const ALARM_STORAGE_KEY = "roast_cockpit_alarms_v1";
+    const DEFAULT_ALARMS = [
+      { id: "al-de", enabled: true, type: "bt", value: 160, msg: "DE 옐로우 구간 진입 — 댐퍼 70→90 점검", triggered: false },
+      { id: "al-pre1c", enabled: true, type: "bt", value: 180, msg: "1차 크랙 임박(4°C 전) — 가스 1단계 하향 준비", triggered: false },
+      { id: "al-dev75", enabled: true, type: "dev_s", value: 75, msg: "디벨롭 1분 15초 경과 — 배출 색도·향미 확인", triggered: false },
+      { id: "al-crash", enabled: true, type: "ror_crash", value: -4.0, msg: "RoR 급락(Crash) 감지 — 베이크드·스톨 주의", triggered: false },
+      { id: "al-lead", enabled: true, type: "lead_ghost", value: 3.0, msg: "경로적분 +60s 고스트 이탈 경보 — 화력 선제 조절", triggered: false },
+    ];
+
+    function loadAlarms() {
+      try {
+        const raw = localStorage.getItem(ALARM_STORAGE_KEY);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr) && arr.length) return arr.map(a => ({ ...a, triggered: false }));
+        }
+      } catch (_) {}
+      return DEFAULT_ALARMS.map(a => ({ ...a }));
+    }
+
+    let alarmRules = loadAlarms();
+    function saveAlarms() {
+      try { localStorage.setItem(ALARM_STORAGE_KEY, JSON.stringify(alarmRules.map(({ triggered, ...rest }) => rest))); } catch (_) {}
+    }
+
+    function resetAlarmTriggers() {
+      alarmRules.forEach(a => { a.triggered = false; });
+      renderAlarmRules();
+    }
+
+    let audioCtx = null;
+    function playAlarmBeep(urgent = false) {
+      if (!document.getElementById("chkAlarmSound")?.checked) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const freqs = urgent ? [880, 1175, 880] : [740, 988];
+        freqs.forEach((f, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = f;
+          const start = audioCtx.currentTime + idx * 0.14;
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.exponentialRampToValueAtTime(0.14, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + 0.13);
+        });
+      } catch (_) {}
+    }
+
+    function evaluateAlarms(lastPt, metrics, forecast, ghostLeadDiff) {
+      if (live.mode !== "recording") return;
+      let changed = false;
+      for (const rule of alarmRules) {
+        if (!rule.enabled || rule.triggered) continue;
+        let hit = false;
+        if (rule.type === "bt" && live.roastT > 90 && lastPt.bt >= rule.value) hit = true;
+        else if (rule.type === "dev_s" && metrics.fc_s != null && metrics.dev_s >= rule.value) hit = true;
+        else if (rule.type === "dtr" && metrics.dtr >= rule.value) hit = true;
+        else if (rule.type === "ror_crash" && forecast && live.roastT > 130 && forecast.rorAccelPerMin <= rule.value) hit = true;
+        else if (rule.type === "lead_ghost" && ghostLeadDiff != null && live.roastT > 110 && Math.abs(ghostLeadDiff) >= rule.value) hit = true;
+
+        if (hit) {
+          rule.triggered = true;
+          changed = true;
+          playAlarmBeep(rule.type === "ror_crash" || rule.type === "lead_ghost");
+          showStatusBanner(`🔔 [알람] ${rule.msg}`, "");
+          showToast(`🔔 ${rule.msg}`);
+        }
+      }
+      if (changed) renderAlarmRules();
+    }
+
+    function renderAlarmRules() {
+      const box = document.getElementById("alarmRulesList");
+      if (!box) return;
+      const typeLabel = r => {
+        if (r.type === "bt") return `BT ≥ ${r.value}°C`;
+        if (r.type === "dev_s") return `1C +${r.value}s`;
+        if (r.type === "dtr") return `DTR ≥ ${r.value}%`;
+        if (r.type === "ror_crash") return `RoR 급락 ≤ ${r.value}`;
+        if (r.type === "lead_ghost") return `+60s 편차 ≥ ${r.value}°C`;
+        return r.type;
+      };
+      box.innerHTML = alarmRules.map(r => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border ${r.triggered ? 'border-[var(--warning)]' : 'border-[var(--border)]'} text-xs">
+          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+            <input type="checkbox" data-alarm-toggle="${r.id}" ${r.enabled ? "checked" : ""} class="alarm-toggle accent-[var(--primary)] shrink-0" />
+            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">${typeLabel(r)}</span>
+            <span class="truncate">${r.msg}</span>
+          </label>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="px-1.5 py-0.5 rounded text-[11px] ${r.triggered ? 'bg-[var(--warning)] text-[var(--primary-foreground)] font-bold' : 'bg-[var(--secondary)] text-[var(--muted-foreground)]'}">${r.triggered ? "발동" : "대기"}</span>
+            <button data-alarm-del="${r.id}" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function drawRoastChart(canvasId, points, events, ghostPoints, hoverRatio = null, forecast = null) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const W = Math.max(460, rect.width || 680);
+      const H = canvas.height || 310;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const c = getThemeColors();
+      ctx.clearRect(0, 0, W, H);
+
+      const pad = { top: 22, right: 48, bottom: 30, left: 46 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const isMonitor = canvasId === "liveChart" && live.mode === "monitor";
+      const forecastMaxT = forecast && forecast.center.length ? forecast.center[forecast.center.length - 1].t + 10 : 0;
+      const maxT = isMonitor
+        ? Math.max(60, points.length ? points[points.length - 1].t + 10 : 60)
+        : Math.max(660, points.length ? points[points.length - 1].t + 30 : 0, forecastMaxT, ghostPoints && ghostPoints.length ? ghostPoints[ghostPoints.length - 1].t + 20 : 0);
+      const minT = isMonitor && points.length ? points[0].t : 0;
+      const spanT = Math.max(10, maxT - minT);
+
+      const minTemp = 50, maxTemp = 250;
+      const minRoR = 0, maxRoR = 25;
+
+      const xOf = t => pad.left + ((t - minT) / spanT) * plotW;
+      const yTemp = v => pad.top + plotH - ((v - minTemp) / (maxTemp - minTemp)) * plotH;
+      const yRoR = v => pad.top + plotH - ((Math.max(minRoR, Math.min(maxRoR, v)) - minRoR) / (maxRoR - minRoR)) * plotH;
+
+      // Grid
+      ctx.strokeStyle = c.border;
+      ctx.lineWidth = 1;
+      ctx.font = "11px sans-serif";
+      ctx.fillStyle = c.muted;
+
+      for (let temp = 50; temp <= 250; temp += 50) {
+        const y = yTemp(temp);
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+        ctx.textAlign = "right"; ctx.fillText(`${temp}°`, pad.left - 6, y + 4);
+      }
+      for (let r = 0; r <= 25; r += 5) {
+        ctx.textAlign = "left"; ctx.fillText(`${r}`, W - pad.right + 6, yRoR(r) + 4);
+      }
+      const stepT = isMonitor ? 15 : 120;
+      for (let t = Math.ceil(minT / stepT) * stepT; t <= maxT; t += stepT) {
+        const x = xOf(t);
+        ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, H - pad.bottom); ctx.stroke();
+        ctx.textAlign = "center"; ctx.fillText(fmtMMSS(t), x, H - 10);
+      }
+
+      // Ghost curve (only in recording/idle/dropped)
+      if (!isMonitor && ghostPoints && ghostPoints.length > 1) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = c.muted;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ghostPoints.forEach((p, idx) => {
+          const x = xOf(p.t), y = yTemp(p.bt);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Path-Integral Prediction Cone (+120s)
+      if (!isMonitor && forecast && forecast.center.length > 1 && document.getElementById("chkPathIntegral")?.checked) {
+        ctx.save();
+        // Confidence band (upper -> lower polygon)
+        ctx.fillStyle = c.bt;
+        ctx.globalAlpha = 0.12;
+        ctx.beginPath();
+        forecast.upper.forEach((p, idx) => {
+          const x = xOf(p.t), y = yTemp(Math.min(250, p.bt));
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        for (let i = forecast.lower.length - 1; i >= 0; i--) {
+          const p = forecast.lower[i];
+          ctx.lineTo(xOf(p.t), yTemp(Math.max(50, p.bt)));
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Center predicted trajectory
+        ctx.globalAlpha = 0.85;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = c.bt;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        forecast.center.forEach((p, idx) => {
+          const x = xOf(p.t), y = yTemp(Math.min(250, Math.max(50, p.bt)));
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // +60s prediction dot
+        if (forecast.pred60) {
+          ctx.setLineDash([]);
+          ctx.fillStyle = c.bt;
+          ctx.beginPath();
+          ctx.arc(xOf(forecast.pred60.t), yTemp(Math.min(250, forecast.pred60.bt)), 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function plotLine(arr, yFn, color, width) {
+        if (!arr || arr.length < 2) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        arr.forEach((p, idx) => {
+          const x = xOf(p.t), y = yFn(p);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      plotLine(points, p => yTemp(p.et), c.et, 1.8);
+      plotLine(points, p => yRoR(p.ror), c.ror, 1.8);
+      plotLine(points, p => yTemp(p.bt), c.bt, 2.6);
+
+      // Events
+      if (!isMonitor) {
+        (events || []).forEach(ev => {
+          if (ev.type === "GAS" || ev.type === "DAMPER") return;
+          const x = xOf(ev.t);
+          ctx.save();
+          ctx.strokeStyle = c.accent;
+          ctx.setLineDash([2, 3]);
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, H - pad.bottom); ctx.stroke();
+          ctx.fillStyle = c.fg;
+          ctx.font = "bold 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(ev.label, x, pad.top - 6);
+          ctx.restore();
+        });
+      }
+
+      // Interactive Crosshair
+      if (hoverRatio != null && hoverRatio >= 0 && hoverRatio <= 1 && points.length) {
+        const hoverT = minT + hoverRatio * spanT;
+        const x = pad.left + hoverRatio * plotW;
+        ctx.save();
+        ctx.strokeStyle = c.muted;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, H - pad.bottom); ctx.stroke();
+        ctx.restore();
+
+        const p = interpolateAt(points, hoverT);
+        const g = !isMonitor && ghostPoints ? interpolateAt(ghostPoints, hoverT) : null;
+        const diffStr = g ? ` · Δ고스트 ${(p.bt - g.bt >= 0 ? "+" : "")}${(p.bt - g.bt).toFixed(1)}°C` : "";
+        if (canvasId === "liveChart") {
+          document.getElementById("crosshairReadout").textContent =
+            `${fmtMMSS(hoverT)} | BT ${p.bt.toFixed(1)}°C · ET ${p.et.toFixed(1)}°C · RoR ${p.ror.toFixed(1)}${diffStr}`;
+        }
+      }
+    }
+
+    // ==================== UI RENDERING ====================
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2400);
+    }
+
+    function getSelectedGhost() {
+      const id = document.getElementById("selectGhost").value;
+      return store.batches.find(b => b.id === id) || null;
+    }
+
+    function renderPresets() {
+      document.getElementById("gasPresetGrid").innerHTML = DEFAULT_GAS_PRESETS.map(p => `
+        <button data-gas="${p.level}" data-label="${p.label}"
+          class="gas-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          ${Math.abs(live.gasPct - p.level) < 1 ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--background)] hover:bg-[var(--secondary)]'}">
+          ${p.label}
+        </button>
+      `).join("");
+
+      document.getElementById("damperPresetGrid").innerHTML = DEFAULT_DAMPER_PRESETS.map(p => `
+        <button data-damper="${p.level}" data-label="${p.label}"
+          class="damper-btn py-2.5 px-2 rounded-lg text-xs font-semibold border border-[var(--border)] transition
+          ${Math.abs(live.damperPct - p.level) < 1 ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--background)] hover:bg-[var(--secondary)]'}">
+          ${p.label}
+        </button>
+      `).join("");
+
+      document.getElementById("currentGasLabel").textContent = `현재: ${live.gasPct}%`;
+      document.getElementById("currentDamperLabel").textContent = `현재: ${live.damperPct}%`;
+    }
+
+    function renderSelectors() {
+      const ghostSel = document.getElementById("selectGhost");
+      const prevGhost = ghostSel.value;
+      ghostSel.innerHTML = `<option value="">고스트 없음</option>` + store.batches.map(b =>
+        `<option value="${b.id}" ${b.id === prevGhost || (!prevGhost && b.is_master) ? "selected" : ""}>${b.is_master ? "★ " : ""}${b.bean_name} (${fmtMMSS(b.metrics.total_s)})</option>`
+      ).join("");
+
+      const lotSel = document.getElementById("selectLot");
+      const prevLot = lotSel.value;
+      lotSel.innerHTML = `<option value="">연결 안 함</option>` + store.lots.map(l =>
+        `<option value="${l.id}" ${l.id === prevLot ? "selected" : ""}>${l.name} (${(l.remaining_weight_g / 1000).toFixed(1)}kg)</option>`
+      ).join("");
+    }
+
+    function renderTimeline() {
+      const list = document.getElementById("eventTimelineList");
+      document.getElementById("eventCountBadge").textContent = `${live.events.length}건`;
+      if (!live.events.length) {
+        list.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-8 text-center">상단의 [▶ 데이터 수집 (ON)] 또는 [⏺ 기록 시작 (REC)]을 누르면 즉시 시작됩니다.</p>`;
+        return;
+      }
+      list.innerHTML = live.events.slice().reverse().map(ev => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+          <div class="min-w-0">
+            <span class="font-mono font-bold tabular-nums">${fmtMMSS(ev.t)}</span>
+            <span class="ml-1.5 font-semibold">${ev.label}</span>
+            <span class="ml-1.5 text-[var(--muted-foreground)] tabular-nums">${ev.bt != null ? ev.bt + "°C" : ""}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button data-adj="${ev.id}" data-delta="-5" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">-5s</button>
+            <button data-adj="${ev.id}" data-delta="-1" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">-1s</button>
+            <button data-adj="${ev.id}" data-delta="1" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">+1s</button>
+            <button data-adj="${ev.id}" data-delta="5" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">+5s</button>
+            <button data-del-ev="${ev.id}" class="del-ev-btn px-1.5 py-0.5 rounded text-[var(--error)] hover:bg-[var(--secondary)]">×</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderLiveUI() {
+      const activePts = live.mode === "monitor" ? live.monitorPoints : live.points;
+      const lastPt = activePts.length ? activePts[activePts.length - 1] : { bt: live.bt, et: live.et, ror: 0, etRor: 0 };
+      const metrics = calcMetrics(live.points, live.events, live.chargeWeight, 0);
+
+      // Mode pill & transport buttons
+      const modeDot = document.getElementById("modeDot");
+      const modeText = document.getElementById("modeText");
+      const btnMonitor = document.getElementById("btnMonitor");
+      const btnRecord = document.getElementById("btnRecord");
+
+      if (live.mode === "monitor") {
+        modeDot.className = "w-2 h-2 rounded-full pulse-dot";
+        modeDot.style.background = "var(--success)";
+        modeText.textContent = "데이터 수집 중 (ON)";
+        document.getElementById("kpiTimeLabel").textContent = "수집 경과 (ON)";
+        document.getElementById("kpiPhaseMini").textContent = "예열/대기";
+        btnMonitor.className = "text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--success)] text-[var(--primary-foreground)] transition";
+        btnRecord.className = "text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition";
+      } else if (live.mode === "recording") {
+        modeDot.className = "w-2 h-2 rounded-full pulse-dot";
+        modeDot.style.background = "var(--error)";
+        modeText.textContent = "로스팅 기록 중 (REC)";
+        document.getElementById("kpiTimeLabel").textContent = "로스팅 경과 (REC)";
+        const ph = live.events.some(e => e.type === "FC") ? "디벨롭" : live.events.some(e => e.type === "DE") ? "마이야르" : "건조";
+        document.getElementById("kpiPhaseMini").textContent = ph;
+        btnMonitor.className = "text-xs font-bold px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] opacity-60";
+        btnRecord.className = "text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--error)] text-[var(--primary-foreground)] transition";
+      } else if (live.mode === "dropped") {
+        modeDot.className = "w-2 h-2 rounded-full";
+        modeDot.style.background = "var(--primary)";
+        modeText.textContent = "배출 완료";
+        document.getElementById("kpiPhaseMini").textContent = "배출";
+        btnMonitor.className = "text-xs font-bold px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]";
+        btnRecord.className = "text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90";
+      } else {
+        modeDot.className = "w-2 h-2 rounded-full";
+        modeDot.style.background = "var(--muted-foreground)";
+        modeText.textContent = "대기 (OFF)";
+        document.getElementById("kpiPhaseMini").textContent = "OFF";
+        btnMonitor.className = "text-xs font-bold px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]";
+        btnRecord.className = "text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90";
+      }
+
+      document.getElementById("kpiTime").textContent = fmtMMSS(live.mode === "monitor" ? live.monitorT : live.roastT);
+      document.getElementById("kpiBT").textContent = `${lastPt.bt.toFixed(1)}°C`;
+      document.getElementById("kpiET").textContent = `${lastPt.et.toFixed(1)}°C`;
+      document.getElementById("kpiRoR").textContent = `${(lastPt.ror || 0).toFixed(1)}`;
+      document.getElementById("kpiEtRor").textContent = `ΔET: ${(lastPt.etRor || 0).toFixed(1)} °C/m`;
+      document.getElementById("kpiGasDamper").textContent = `가스 ${live.gasPct}% · 댐퍼 ${live.damperPct}%`;
+      document.getElementById("kpiDTR").textContent = `${metrics.dtr.toFixed(1)}%`;
+      document.getElementById("kpiDevTime").textContent = `1C 이후 ${fmtMMSS(metrics.dev_s)}`;
+      document.getElementById("kpiAUC").textContent = `${metrics.auc}`;
+      document.getElementById("kpiPhases").textContent = `건 ${metrics.drying_pct || "-"}% · 마 ${metrics.maillard_pct || "-"}% · 디 ${metrics.dtr || "-"}%`;
+
+      // Path-Integral Forecast & Thermal Copilot
+      const forecast = live.mode === "recording" ? computePathIntegralForecast() : null;
+      const ghost = getSelectedGhost();
+      let ghostLeadDiff = null;
+
+      if (forecast) {
+        const p60 = forecast.pred60;
+        let leadTxt = `+60s 예상: ${p60.bt.toFixed(1)}°C`;
+        if (ghost) {
+          const g60 = interpolateAt(ghost.points, p60.t);
+          ghostLeadDiff = +(p60.bt - g60.bt).toFixed(1);
+          leadTxt += ` (고스트 ${ghostLeadDiff >= 0 ? "+" : ""}${ghostLeadDiff}°C)`;
+        }
+        document.getElementById("copilotLead60").textContent = leadTxt;
+        document.getElementById("copilotRorTrend").textContent = `RoR 추세: ${forecast.rorTrend} (${forecast.rorAccelPerMin >= 0 ? "+" : ""}${forecast.rorAccelPerMin}/m²)`;
+        document.getElementById("copilotProjDrop").textContent = forecast.drop205T != null ? `205°C 예상: ${fmtMMSS(forecast.drop205T)}` : "205°C 예상: 계산 중";
+        document.getElementById("kpiETA").textContent = forecast.drop205T != null ? `205°C 예상: ${fmtMMSS(forecast.drop205T)}` : "목표 205°C: 계산 중";
+
+        // Proactive Copilot Advice
+        let advice = "열량 궤적이 안정적입니다. 현재 화력을 유지하세요.";
+        if (forecast.rorAccelPerMin <= -4.0 && live.roastT > 120) {
+          advice = "❄️ RoR 급락(Crash) 조짐! 댐퍼 과개방 주의 · 화력 미세 보강 권장";
+        } else if (forecast.rorAccelPerMin >= 2.8 && live.roastT > 120) {
+          advice = "🔥 RoR 급상승(Flick) 조짐! 지금 가스 1단계 하향 또는 댐퍼 개방 권장";
+        } else if (ghostLeadDiff != null && ghostLeadDiff >= 2.5) {
+          advice = `⚡ 60초 뒤 고스트 대비 +${ghostLeadDiff}°C 초과 예상 → 지금 가스 1단계 하향 권장`;
+        } else if (ghostLeadDiff != null && ghostLeadDiff <= -2.5) {
+          advice = `⚡ 60초 뒤 고스트 대비 ${ghostLeadDiff}°C 지연 예상 → 화력 보강 권장`;
+        }
+        document.getElementById("copilotAdvice").textContent = advice;
+      } else {
+        document.getElementById("copilotLead60").textContent = "+60s 예상: -";
+        document.getElementById("copilotRorTrend").textContent = "RoR 추세: -";
+        document.getElementById("copilotProjDrop").textContent = "예상 배출(205°C): -";
+        document.getElementById("copilotAdvice").textContent = "기록을 시작하면 열관성 기반 +60초/+120초 궤적과 선제 가이드를 계산합니다.";
+        document.getElementById("kpiETA").textContent = live.tp ? `TP ${fmtMMSS(live.tp.t)} (${live.tp.bt}°C)` : "목표 205°C: 대기";
+      }
+
+      // Ghost current delta
+      if (ghost && live.mode === "recording") {
+        const gPt = interpolateAt(ghost.points, live.roastT);
+        const diff = +(lastPt.bt - gPt.bt).toFixed(1);
+        document.getElementById("kpiBTDelta").textContent = `고스트 대비 ${diff >= 0 ? "+" : ""}${diff}°C`;
+      } else {
+        document.getElementById("kpiBTDelta").textContent = ghost ? `고스트 준비됨` : `고스트: 없음`;
+      }
+
+      // Evaluate Smart Alarms
+      evaluateAlarms(lastPt, metrics, forecast, ghostLeadDiff);
+
+      document.getElementById("btnChargeDrop").textContent = live.mode === "recording" ? "배출 (Space)" : "투입 / 기록 (Space)";
+      drawRoastChart("liveChart", activePts, live.events, ghost ? ghost.points : null, live.hoverX, forecast);
+    }
+
+    function addEvent(type, label) {
+      if (live.mode !== "recording" && type !== "CHARGE") {
+        showToast("먼저 [⏺ 기록 시작] 또는 투입(Space)으로 기록 모드에 진입하세요.");
+        return;
+      }
+      const lastPt = live.points.length ? live.points[live.points.length - 1] : { bt: live.bt };
+      live.events.push({
+        id: "ev-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
+        t: Math.round(live.roastT),
+        type,
+        label,
+        bt: +lastPt.bt.toFixed(1),
+      });
+      if (type === "GAS_OFF") { live.gasPct = 0; renderPresets(); }
+      renderTimeline();
+      renderLiveUI();
+      showToast(`${label} 기록 (${fmtMMSS(live.roastT)} / ${lastPt.bt.toFixed(1)}°C)`);
+    }
+
+    // ==================== iCLOUD / LOCAL FOLDER AUTO-SYNC ENGINE ====================
+    let syncDirHandle = null;
+
+    function buildBatchMarkdown(b) {
+      const m = b.metrics;
+      const defaultCost = parseInt(document.getElementById("reportDefaultCost")?.value, 10) || 17500;
+      const sellPrice = parseInt(document.getElementById("reportSellPrice")?.value, 10) || 38000;
+      const cost = getBatchCostRow(b, defaultCost, sellPrice);
+      return [
+        `# ${b.roast_date} ${b.bean_name} (${b.batch_code})`,
+        ``,
+        `> 자동 생성 주요 리포트 · ROAST COCKPIT v2 (오즈터크 5kg)`,
+        ``,
+        `| 항목 | 값 |`,
+        `|---|---|`,
+        `| 투입 / 배출 중량 | ${b.charge_weight_g}g → ${b.drop_weight_g || "-"}g (감량률 **${b.loss_rate_pct ?? "-"}%**) |`,
+        `| 총 로스팅 시간 | ${fmtMMSS(m.total_s)} |`,
+        `| 배출 온도 (Drop BT) | ${m.drop_bt ?? "-"} °C |`,
+        `| DTR / AUC | **${m.dtr}%** (${fmtMMSS(m.dev_s)}) / AUC **${m.auc ?? "-"}** |`,
+        `| 구간 비율 | 건조 ${m.drying_pct}% : 마이야르 ${m.maillard_pct}% : 디벨롭 ${m.dtr}% |`,
+        `| 제조원가 / 마진율 | **${cost.roastedCostPerKg.toLocaleString()}원/kg** (마진 ${cost.marginPct}%) |`,
+        `| 자동 진단 | ${m.diagnosis} |`,
+        ``,
+        `## 이벤트 로그`,
+        `| 시간 | 유형 | 내용 | BT (°C) |`,
+        `|---|---|---|---|`,
+        ...(b.events || []).map(ev => `| ${fmtMMSS(ev.t)} | ${ev.type} | ${ev.label} | ${ev.bt ?? "-"} |`),
+        ``,
+        `## 메모`,
+        b.roast_notes || "-",
+      ].join("\n");
+    }
+
+    async function connectSyncFolder() {
+      if (!window.showDirectoryPicker) {
+        showToast("이 브라우저는 직접 폴더 쓰기를 지원하지 않습니다. 저장 시 리포트(.md)가 자동 다운로드됩니다.");
+        return;
+      }
+      try {
+        syncDirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        const btn = document.getElementById("btnConnectFolder");
+        btn.textContent = `☁️ ${syncDirHandle.name} 연결됨`;
+        btn.className = "text-xs font-bold px-2.5 py-2 rounded-lg bg-[var(--success)] text-[var(--primary-foreground)] transition";
+        await syncToConnectedFolder(store.batches[0] || null);
+        showToast(`☁️ [${syncDirHandle.name}/ROAST_COCKPIT_v2] 폴더 연결 및 동기화 완료!`);
+      } catch (err) {
+        if (err && err.name !== "AbortError") {
+          showToast("폴더 연결 실패(독립 브라우저 창에서 열어주세요): " + err.message);
+        }
+      }
+    }
+
+    async function writeTextFile(dirHandle, filename, content) {
+      const fh = await dirHandle.getFileHandle(filename, { create: true });
+      const w = await fh.createWritable();
+      await w.write(content);
+      await w.close();
+    }
+
+    async function syncToConnectedFolder(latestBatch) {
+      if (!syncDirHandle) return false;
+      try {
+        const appDir = await syncDirHandle.getDirectoryHandle("ROAST_COCKPIT_v2", { create: true });
+        const reportsDir = await appDir.getDirectoryHandle("reports", { create: true });
+        const exportsDir = await appDir.getDirectoryHandle("exports", { create: true });
+
+        await writeTextFile(appDir, "roast_cockpit_db.json", JSON.stringify(store, null, 2));
+        if (latestBatch) {
+          const md = buildBatchMarkdown(latestBatch);
+          await writeTextFile(reportsDir, `${latestBatch.roast_date}_${latestBatch.batch_code}_리포트.md`, md);
+        }
+        const header = "일자,순번,생산창고,품목코드,품목명,규격,수량(kg),단위,투입중량(g),감량률(%),적요";
+        const rows = store.batches.map((b, i) => [
+          b.roast_date.replace(/-/g, ""), i + 1, "로스팅실", b.batch_code,
+          `"${b.bean_name.replace(/"/g, '""')}"`, "원두", ((b.drop_weight_g || 0) / 1000).toFixed(3), "kg",
+          b.charge_weight_g || 0, b.loss_rate_pct ?? "", `"${(b.roast_notes || b.metrics.diagnosis).replace(/"/g, '""')}"`,
+        ].join(","));
+        await writeTextFile(exportsDir, "ecount_latest.csv", "\uFEFF" + [header, ...rows].join("\n"));
+        return true;
+      } catch (err) {
+        showToast("폴더 자동 업로드 오류: " + err.message);
+        return false;
+      }
+    }
+
+    function buildDraftBatchObj() {
+      const beanName = document.getElementById("inputBeanName").value.trim() || "이름 없는 배치";
+      const dropW = parseFloat(document.getElementById("inputDropWeight").value) || 0;
+      const notes = document.getElementById("inputRoastNotes").value.trim();
+      const lotId = document.getElementById("selectLot").value;
+      const linkedLot = lotId ? store.lots.find(l => l.id === lotId) : null;
+      const m = calcMetrics(live.points, live.events, live.chargeWeight, dropW);
+      const now = new Date();
+      return {
+        id: "b-" + Date.now(),
+        batch_code: `OZ5-${now.toISOString().slice(2, 10).replace(/-/g, "")}-${String(store.batches.length + 1).padStart(2, "0")}`,
+        roast_date: now.toISOString().slice(0, 10),
+        roast_time: now.toTimeString().slice(0, 5),
+        bean_name: beanName,
+        charge_weight_g: live.chargeWeight,
+        drop_weight_g: dropW,
+        loss_rate_pct: m.loss_rate_pct,
+        unit_cost_krw: linkedLot ? linkedLot.unit_cost_krw : null,
+        is_master: false,
+        roast_notes: notes,
+        points: live.points.slice(),
+        events: live.events.slice(),
+        metrics: m,
+      };
+    }
+
+    function updateFinishPreview() {
+      const draft = buildDraftBatchObj();
+      const m = draft.metrics;
+      const defaultCost = parseInt(document.getElementById("reportDefaultCost")?.value, 10) || 17500;
+      const sellPrice = parseInt(document.getElementById("reportSellPrice")?.value, 10) || 38000;
+      const cost = getBatchCostRow(draft, defaultCost, sellPrice);
+
+      document.getElementById("finishLossRate").textContent = `${m.loss_rate_pct != null ? m.loss_rate_pct + "%" : "-"} · ${cost.roastedCostPerKg.toLocaleString()}원/kg`;
+      document.getElementById("finishDiagBadge").textContent = m.diagnosis;
+      document.getElementById("finishAutoSummary").innerHTML = [
+        ["총 시간 / 배출 BT", `${fmtMMSS(m.total_s)} · ${m.drop_bt ?? "-"}°C`],
+        ["DTR / 디벨롭", `${m.dtr}% (${fmtMMSS(m.dev_s)})`],
+        ["AUC 열량", `${m.auc}`],
+        ["구간 비율 (건:마:디)", `${m.drying_pct}% : ${m.maillard_pct}% : ${m.dtr}%`],
+      ].map(([k, v]) => `
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[var(--muted-foreground)]">${k}</div>
+          <div class="font-bold tabular-nums mt-0.5">${v}</div>
+        </div>
+      `).join("");
+    }
+
+    async function saveCurrentBatch() {
+      const lotId = document.getElementById("selectLot").value;
+      const linkedLot = lotId ? store.lots.find(l => l.id === lotId) : null;
+      const batch = buildDraftBatchObj();
+      store.batches.unshift(batch);
+      if (linkedLot) {
+        linkedLot.remaining_weight_g = Math.max(0, linkedLot.remaining_weight_g - live.chargeWeight);
+      }
+      saveStore();
+      renderSelectors();
+      renderHistory();
+      renderInventory();
+      renderReport();
+      document.getElementById("finishPanel").classList.add("hidden");
+
+      const autoUpload = document.getElementById("chkAutoUploadReport")?.checked;
+      if (autoUpload) {
+        if (syncDirHandle) {
+          const ok = await syncToConnectedFolder(batch);
+          if (ok) {
+            showToast(`☁️ 저장 + [${syncDirHandle.name}/ROAST_COCKPIT_v2] 리포트 자동 업로드 완료!`);
+            return;
+          }
+        } else {
+          downloadText(`${batch.roast_date}_${batch.batch_code}_리포트.md`, buildBatchMarkdown(batch), "text/markdown;charset=utf-8");
+          showToast(`배치 저장 + 주요 리포트(.md) 자동 생성 완료 (${batch.batch_code})`);
+          return;
+        }
+      }
+      showToast(`배치 저장 완료 (${batch.batch_code})`);
+    }
+
+    // ==================== HISTORY, MULTI-COMPARE, ALOG, INVENTORY ====================
+    let selectedBatchId = store.batches[0]?.id || null;
+    let compareIds = store.batches.length >= 2 ? [store.batches[0].id, store.batches[1].id] : [];
+    let historyViewMode = compareIds.length >= 2 ? "compare" : "single"; // "compare" | "single"
+    let compareHoverX = null;
+
+    function getComparePalette() {
+      const s = getComputedStyle(document.documentElement);
+      const get = (v, fb) => (s.getPropertyValue(v).trim() || fb);
+      return [
+        get("--chart-1", "#e11d48"),
+        get("--chart-2", "#2563eb"),
+        get("--chart-4", "#10b981"),
+      ];
+    }
+
+    function getAlignedPoints(batch, alignMode) {
+      const pts = batch.points || [];
+      if (alignMode === "fc") {
+        const fcEv = (batch.events || []).find(e => e.type === "FC");
+        const offset = fcEv ? fcEv.t : (batch.metrics.fc_s || 0);
+        return pts.map(p => ({ ...p, t: +(p.t - offset).toFixed(1) }));
+      }
+      return pts;
+    }
+
+    function drawCompareChart(batches) {
+      const canvas = document.getElementById("compareChart");
+      if (!canvas || !batches.length) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const W = Math.max(460, rect.width || 680);
+      const H = canvas.height || 280;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const c = getThemeColors();
+      const palette = getComparePalette();
+      const alignMode = document.getElementById("selectCompareAlign").value;
+      const showBT = document.getElementById("chkCompareBT").checked;
+      const showRoR = document.getElementById("chkCompareRoR").checked;
+
+      ctx.clearRect(0, 0, W, H);
+      const pad = { top: 22, right: 48, bottom: 30, left: 46 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const alignedSeries = batches.map(b => getAlignedPoints(b, alignMode));
+      let minT = 0, maxT = 660;
+      if (alignMode === "fc") {
+        minT = Math.min(-300, ...alignedSeries.map(s => (s[0]?.t ?? -300)));
+        maxT = Math.max(180, ...alignedSeries.map(s => (s[s.length - 1]?.t ?? 180)));
+      } else {
+        minT = 0;
+        maxT = Math.max(600, ...alignedSeries.map(s => (s[s.length - 1]?.t ?? 600) + 20));
+      }
+      const spanT = Math.max(60, maxT - minT);
+      const minTemp = 50, maxTemp = 250;
+      const minRoR = 0, maxRoR = 25;
+
+      const xOf = t => pad.left + ((t - minT) / spanT) * plotW;
+      const yTemp = v => pad.top + plotH - ((v - minTemp) / (maxTemp - minTemp)) * plotH;
+      const yRoR = v => pad.top + plotH - ((Math.max(minRoR, Math.min(maxRoR, v)) - minRoR) / (maxRoR - minRoR)) * plotH;
+
+      // Grid
+      ctx.strokeStyle = c.border;
+      ctx.lineWidth = 1;
+      ctx.font = "11px sans-serif";
+      ctx.fillStyle = c.muted;
+
+      for (let temp = 50; temp <= 250; temp += 50) {
+        const y = yTemp(temp);
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+        ctx.textAlign = "right"; ctx.fillText(`${temp}°`, pad.left - 6, y + 4);
+      }
+      for (let r = 0; r <= 25; r += 5) {
+        ctx.textAlign = "left"; ctx.fillText(`${r}`, W - pad.right + 6, yRoR(r) + 4);
+      }
+      const stepT = 120;
+      const startTick = Math.ceil(minT / stepT) * stepT;
+      for (let t = startTick; t <= maxT; t += stepT) {
+        const x = xOf(t);
+        ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, H - pad.bottom); ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.fillText(alignMode === "fc" ? (t === 0 ? "1C (0:00)" : (t > 0 ? "+" : "") + fmtMMSS(t)) : fmtMMSS(t), x, H - 10);
+      }
+
+      // Highlight 1C zero line when aligned by FC
+      if (alignMode === "fc") {
+        const x0 = xOf(0);
+        ctx.save();
+        ctx.strokeStyle = c.accent;
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(x0, pad.top); ctx.lineTo(x0, H - pad.bottom); ctx.stroke();
+        ctx.fillStyle = c.fg;
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("1차 크랙 정렬(0:00)", x0, pad.top - 6);
+        ctx.restore();
+      }
+
+      // Plot each batch
+      alignedSeries.forEach((pts, idx) => {
+        const col = palette[idx % palette.length];
+        if (showRoR && pts.length > 1) {
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 0.65;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          pts.forEach((p, i) => {
+            const x = xOf(p.t), y = yRoR(p.ror);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (showBT && pts.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = col;
+          ctx.lineWidth = idx === 0 ? 2.8 : 2.2;
+          ctx.beginPath();
+          pts.forEach((p, i) => {
+            const x = xOf(p.t), y = yTemp(p.bt);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+
+      // Crosshair readout
+      if (compareHoverX != null && compareHoverX >= 0 && compareHoverX <= 1) {
+        const hoverT = minT + compareHoverX * spanT;
+        const x = pad.left + compareHoverX * plotW;
+        ctx.save();
+        ctx.strokeStyle = c.muted;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, H - pad.bottom); ctx.stroke();
+        ctx.restore();
+
+        const basePt = interpolateAt(alignedSeries[0], hoverT);
+        const parts = alignedSeries.map((pts, idx) => {
+          const p = interpolateAt(pts, hoverT);
+          const delta = idx === 0 ? "" : `(${p.bt - basePt.bt >= 0 ? "+" : ""}${(p.bt - basePt.bt).toFixed(1)}°)`;
+          return `#${idx + 1} ${p.bt.toFixed(1)}°C${delta}/R${p.ror.toFixed(1)}`;
+        });
+        const tLabel = alignMode === "fc" ? (hoverT >= 0 ? "+" : "") + fmtMMSS(hoverT) : fmtMMSS(hoverT);
+        document.getElementById("compareCrosshairReadout").textContent = `${tLabel} | ${parts.join(" · ")}`;
+      }
+    }
+
+    function renderBatchCompare() {
+      const batches = compareIds.map(id => store.batches.find(b => b.id === id)).filter(Boolean);
+      const palette = getComparePalette();
+
+      document.getElementById("compareLegend").innerHTML = batches.map((b, i) => `
+        <span class="inline-flex items-center gap-1.5 font-semibold">
+          <span class="w-3 h-3 rounded-full inline-block" style="background: ${palette[i % palette.length]}"></span>
+          <span>#${i + 1} ${b.batch_code} (${b.bean_name.slice(0, 16)}${b.bean_name.length > 16 ? "…" : ""})</span>
+        </span>
+      `).join("") + `<span class="text-[var(--muted-foreground)]">(실선 BT · 점선 RoR)</span>`;
+
+      drawCompareChart(batches);
+
+      const base = batches[0];
+      const deltaFmt = (val, baseVal, unit = "", isTime = false) => {
+        if (val == null || baseVal == null) return "";
+        const d = val - baseVal;
+        if (Math.abs(d) < 0.05) return ` <span class="text-[var(--muted-foreground)]">(동일)</span>`;
+        const sign = d > 0 ? "+" : "";
+        const txt = isTime ? `${d > 0 ? "+" : "-"}${fmtMMSS(Math.abs(d))}` : `${sign}${d.toFixed(1)}${unit}`;
+        return ` <span class="text-[var(--muted-foreground)]">(${txt})</span>`;
+      };
+
+      const rows = [
+        ["총 시간", b => fmtMMSS(b.metrics.total_s), (b, b0) => deltaFmt(b.metrics.total_s, b0.metrics.total_s, "", true)],
+        ["터닝포인트 (TP)", b => b.metrics.tp_s != null ? `${fmtMMSS(b.metrics.tp_s)} / ${b.metrics.tp_bt}°C` : "-", () => ""],
+        ["DE (옐로우)", b => b.metrics.dry_s != null ? fmtMMSS(b.metrics.dry_s) : "-", (b, b0) => deltaFmt(b.metrics.dry_s, b0.metrics.dry_s, "", true)],
+        ["1차 크랙 (1C)", b => b.metrics.fc_s != null ? fmtMMSS(b.metrics.fc_s) : "-", (b, b0) => deltaFmt(b.metrics.fc_s, b0.metrics.fc_s, "", true)],
+        ["배출 온도 (BT)", b => b.metrics.drop_bt != null ? `${b.metrics.drop_bt}°C` : "-", (b, b0) => deltaFmt(b.metrics.drop_bt, b0.metrics.drop_bt, "°C")],
+        ["DTR (디벨롭)", b => `${b.metrics.dtr}% (${fmtMMSS(b.metrics.dev_s)})`, (b, b0) => deltaFmt(b.metrics.dtr, b0.metrics.dtr, "%")],
+        ["AUC 누적열량", b => `${b.metrics.auc ?? computeAUC(b.points, 100)}`, (b, b0) => deltaFmt(b.metrics.auc ?? computeAUC(b.points, 100), b0.metrics.auc ?? computeAUC(b0.points, 100), "")],
+        ["구간 비율 (건:마:디)", b => `${b.metrics.drying_pct}% : ${b.metrics.maillard_pct}% : ${b.metrics.dtr}%`, () => ""],
+        ["감량률 (%)", b => b.loss_rate_pct != null ? `${b.loss_rate_pct}%` : "-", (b, b0) => deltaFmt(b.loss_rate_pct, b0.loss_rate_pct, "%")],
+        ["자동 진단", b => b.metrics.diagnosis, () => ""],
+        ["QC 커핑 총점", b => b.qc ? `${b.qc.total.toFixed(2)}점` : "미평가", (b, b0) => (b.qc && b0.qc) ? deltaFmt(b.qc.total, b0.qc.total, "점") : ""],
+        ["QC 세부 (향/산/단/바/밸)", b => b.qc ? `${b.qc.flavor}/${b.qc.acidity}/${b.qc.sweetness}/${b.qc.body}/${b.qc.balance}` : "-", () => ""],
+        ["테이스팅 노트", b => b.qc?.notes || "-", () => ""],
+      ];
+
+      document.getElementById("compareMetricsTable").innerHTML = `
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border)] text-left">
+              <th class="py-2 pr-3 text-[var(--muted-foreground)]">비교 항목</th>
+              ${batches.map((b, i) => `
+                <th class="py-2 pr-3 font-bold">
+                  <span class="inline-block w-2 h-2 rounded-full mr-1" style="background: ${palette[i % palette.length]}"></span>
+                  #${i + 1} ${b.batch_code}${i === 0 ? " (기준)" : ""}
+                </th>
+              `).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(([label, fn, dFn]) => `
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-1.5 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">${label}</td>
+                ${batches.map((b, i) => `<td class="py-1.5 pr-3 tabular-nums font-medium">${fn(b)}${i > 0 ? dFn(b, base) : ""}</td>`).join("")}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderHistory() {
+      // Prune deleted batch IDs from compareIds
+      compareIds = compareIds.filter(id => store.batches.some(b => b.id === id));
+      const palette = getComparePalette();
+      const list = document.getElementById("batchList");
+      document.getElementById("batchCountBadge").textContent = `${store.batches.length}건`;
+      document.getElementById("compareCountBadge").textContent = `비교 ${compareIds.length}/3`;
+
+      if (!store.batches.length) {
+        list.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-8 text-center">저장된 배치가 없습니다.</p>`;
+      } else {
+        list.innerHTML = store.batches.map(b => {
+          const cmpIdx = compareIds.indexOf(b.id);
+          const isCmp = cmpIdx >= 0;
+          return `
+            <div class="flex items-start gap-2 p-3 rounded-xl border transition
+              ${b.id === selectedBatchId && historyViewMode === "single" ? 'border-[var(--primary)] bg-[var(--secondary)]' : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]'}">
+              <label class="pt-0.5 cursor-pointer shrink-0 flex items-center gap-1" title="다중 오버레이 비교 선택 (최대 3개)">
+                <input type="checkbox" data-cmp="${b.id}" ${isCmp ? "checked" : ""} class="cmp-chk accent-[var(--primary)]" />
+                ${isCmp ? `<span class="w-2.5 h-2.5 rounded-full inline-block" style="background: ${palette[cmpIdx % palette.length]}"></span>` : ""}
+              </label>
+              <button data-batch="${b.id}" class="batch-item flex-1 text-left min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold truncate">${b.is_master ? "★ " : ""}${b.bean_name}</span>
+                  <span class="text-xs font-mono text-[var(--muted-foreground)] shrink-0">${b.qc ? `QC ${b.qc.total.toFixed(1)} · ` : ""}${b.roast_date}</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1 text-xs text-[var(--muted-foreground)] tabular-nums flex-wrap">
+                  <span>${fmtMMSS(b.metrics.total_s)}</span><span>·</span>
+                  <span>DTR ${b.metrics.dtr}%</span><span>·</span>
+                  <span>AUC ${b.metrics.auc ?? "-"}</span><span>·</span>
+                  <span>감량 ${b.loss_rate_pct ?? "-"}%</span>
+                </div>
+              </button>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const canCompare = compareIds.length >= 2;
+      if (!canCompare) historyViewMode = "single";
+      document.getElementById("historyViewSwitch").classList.toggle("hidden", !canCompare);
+
+      const showCompare = canCompare && historyViewMode === "compare";
+      document.getElementById("batchCompareView").classList.toggle("hidden", !showCompare);
+      document.getElementById("compareControls").classList.toggle("hidden", !showCompare);
+      document.getElementById("btnModeCompare").className = `text-xs px-3 py-1.5 rounded-lg ${showCompare ? "font-bold bg-[var(--primary)] text-[var(--primary-foreground)]" : "font-semibold border border-[var(--border)] bg-[var(--background)]"}`;
+      document.getElementById("btnModeSingle").className = `text-xs px-3 py-1.5 rounded-lg ${!showCompare ? "font-bold bg-[var(--primary)] text-[var(--primary-foreground)]" : "font-semibold border border-[var(--border)] bg-[var(--background)]"}`;
+
+      if (showCompare) {
+        document.getElementById("batchDetailEmpty").classList.add("hidden");
+        document.getElementById("batchDetailView").classList.add("hidden");
+        renderBatchCompare();
+      } else {
+        renderBatchDetail();
+      }
+    }
+
+    function updateQCTotalPreview() {
+      const vals = ["qcFlavor", "qcAcidity", "qcSweetness", "qcBody", "qcBalance"].map(id => parseFloat(document.getElementById(id).value) || 0);
+      const total = 50 + vals.reduce((a, v) => a + v, 0);
+      document.getElementById("qcTotalDisplay").textContent = `${total.toFixed(2)}점`;
+      return +total.toFixed(2);
+    }
+
+    function renderBatchDetail() {
+      const b = store.batches.find(x => x.id === selectedBatchId);
+      document.getElementById("batchDetailEmpty").classList.toggle("hidden", !!b);
+      document.getElementById("batchDetailView").classList.toggle("hidden", !b);
+      if (!b) return;
+      document.getElementById("detailTitle").textContent = b.bean_name;
+      document.getElementById("detailCode").textContent = b.batch_code;
+      document.getElementById("detailDiag").textContent = b.metrics.diagnosis;
+      document.getElementById("detailSub").textContent = `${b.roast_date} ${b.roast_time} · 투입 ${b.charge_weight_g}g → 배출 ${b.drop_weight_g || "-"}g (감량 ${b.loss_rate_pct ?? "-"}%) ${b.roast_notes ? "· " + b.roast_notes : ""}`;
+      document.getElementById("btnToggleMaster").textContent = b.is_master ? "★ 마스터 해제" : "마스터 지정";
+      document.getElementById("detailMetricsGrid").innerHTML = [
+        ["총 시간", fmtMMSS(b.metrics.total_s)],
+        ["배출 BT", b.metrics.drop_bt != null ? `${b.metrics.drop_bt}°C` : "-"],
+        ["DTR", `${b.metrics.dtr}% (${fmtMMSS(b.metrics.dev_s)})`],
+        ["AUC 열량", `${b.metrics.auc ?? computeAUC(b.points, 100)}`],
+        ["터닝포인트", b.metrics.tp_s != null ? `${fmtMMSS(b.metrics.tp_s)} / ${b.metrics.tp_bt}°C` : "-"],
+      ].map(([k, v]) => `
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[var(--muted-foreground)]">${k}</div>
+          <div class="font-bold tabular-nums mt-0.5">${v}</div>
+        </div>
+      `).join("");
+      drawRoastChart("detailChart", b.points, b.events, null);
+      document.getElementById("detailEventsTable").innerHTML = `
+        <table class="w-full text-xs border-collapse">
+          <thead><tr class="border-b border-[var(--border)] text-[var(--muted-foreground)] text-left"><th class="py-1.5 pr-3">시간</th><th class="py-1.5 pr-3">유형</th><th class="py-1.5 pr-3">내용</th><th class="py-1.5">BT (°C)</th></tr></thead>
+          <tbody>${(b.events || []).map(ev => `<tr class="border-b border-[var(--border)]"><td class="py-1.5 pr-3 font-mono tabular-nums">${fmtMMSS(ev.t)}</td><td class="py-1.5 pr-3">${ev.type}</td><td class="py-1.5 pr-3 font-medium">${ev.label}</td><td class="py-1.5 tabular-nums">${ev.bt ?? "-"}</td></tr>`).join("")}</tbody>
+        </table>`;
+
+      // Populate QC form
+      const qc = b.qc || { flavor: 7.5, acidity: 7.5, sweetness: 7.5, body: 7.5, balance: 7.5, notes: "" };
+      document.getElementById("qcFlavor").value = qc.flavor;
+      document.getElementById("qcAcidity").value = qc.acidity;
+      document.getElementById("qcSweetness").value = qc.sweetness;
+      document.getElementById("qcBody").value = qc.body;
+      document.getElementById("qcBalance").value = qc.balance;
+      document.getElementById("qcNotes").value = qc.notes || "";
+      document.getElementById("qcTotalDisplay").textContent = b.qc ? `${b.qc.total.toFixed(2)}점` : "미평가";
+    }
+
+    // ==================== COST & PRODUCTION REPORT ====================
+    function getBatchCostRow(b, defaultGreenCost, sellPrice) {
+      const chargeKg = (b.charge_weight_g || 0) / 1000;
+      const lossPct = b.loss_rate_pct != null ? b.loss_rate_pct : 14.5;
+      const dropKg = b.drop_weight_g ? b.drop_weight_g / 1000 : chargeKg * (1 - lossPct / 100);
+      const greenCost = b.unit_cost_krw || defaultGreenCost;
+      const roastedCostPerKg = dropKg > 0 ? Math.round((chargeKg * greenCost) / dropKg) : Math.round(greenCost / Math.max(0.5, 1 - lossPct / 100));
+      const batchTotalCost = Math.round(chargeKg * greenCost);
+      const marginPct = sellPrice > 0 ? +(((sellPrice - roastedCostPerKg) / sellPrice) * 100).toFixed(1) : 0;
+      return { chargeKg, dropKg, lossPct, greenCost, roastedCostPerKg, batchTotalCost, marginPct };
+    }
+
+    function renderReport() {
+      const defaultCost = parseInt(document.getElementById("reportDefaultCost")?.value, 10) || 17500;
+      const sellPrice = parseInt(document.getElementById("reportSellPrice")?.value, 10) || 38000;
+      const rows = store.batches.map(b => ({ b, ...getBatchCostRow(b, defaultCost, sellPrice) }));
+
+      const totalChargeKg = rows.reduce((a, r) => a + r.chargeKg, 0);
+      const totalDropKg = rows.reduce((a, r) => a + r.dropKg, 0);
+      const totalCost = rows.reduce((a, r) => a + r.batchTotalCost, 0);
+      const avgLoss = rows.length ? rows.reduce((a, r) => a + r.lossPct, 0) / rows.length : 0;
+      const avgRoastedCost = totalDropKg > 0 ? Math.round(totalCost / totalDropKg) : 0;
+      const avgMargin = sellPrice > 0 && avgRoastedCost > 0 ? +(((sellPrice - avgRoastedCost) / sellPrice) * 100).toFixed(1) : 0;
+
+      document.getElementById("reportKpiGrid").innerHTML = [
+        ["총 생산 실적", `${totalDropKg.toFixed(2)} kg`, `${store.batches.length}배치 · 투입 ${totalChargeKg.toFixed(2)} kg`],
+        ["평균 감량률", `${avgLoss.toFixed(2)}%`, `수율 ${(100 - avgLoss).toFixed(1)}%`],
+        ["평균 원두 원가", `${avgRoastedCost.toLocaleString()}원/kg`, `생두 대비 +${(avgRoastedCost - defaultCost).toLocaleString()}원`],
+        ["추정 평균 마진율", `${avgMargin}%`, `총 원가 ${totalCost.toLocaleString()}원`],
+      ].map(([title, val, sub]) => `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+          <div class="text-xs text-[var(--muted-foreground)]">${title}</div>
+          <div class="text-xl font-bold tabular-nums mt-1">${val}</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">${sub}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("reportTableWrap").innerHTML = `
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border)] text-left text-[var(--muted-foreground)]">
+              <th class="py-2 pr-3">일자</th>
+              <th class="py-2 pr-3">배치 / 원두명</th>
+              <th class="py-2 pr-3">투입→배출</th>
+              <th class="py-2 pr-3">감량률</th>
+              <th class="py-2 pr-3">생두 단가</th>
+              <th class="py-2 pr-3">원두 원가/kg</th>
+              <th class="py-2 pr-3">마진율</th>
+              <th class="py-2">QC 점수</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr class="border-b border-[var(--border)]">
+                <td class="py-2 pr-3 font-mono tabular-nums whitespace-nowrap">${r.b.roast_date}</td>
+                <td class="py-2 pr-3 font-medium">${r.b.bean_name} <span class="text-[var(--muted-foreground)] font-mono">(${r.b.batch_code})</span></td>
+                <td class="py-2 pr-3 tabular-nums whitespace-nowrap">${r.chargeKg.toFixed(2)} → ${r.dropKg.toFixed(2)} kg</td>
+                <td class="py-2 pr-3 tabular-nums">${r.lossPct.toFixed(1)}%</td>
+                <td class="py-2 pr-3 tabular-nums">${r.greenCost.toLocaleString()}원</td>
+                <td class="py-2 pr-3 font-bold tabular-nums">${r.roastedCostPerKg.toLocaleString()}원</td>
+                <td class="py-2 pr-3 tabular-nums">${r.marginPct}%</td>
+                <td class="py-2 tabular-nums">${r.b.qc ? `<strong>${r.b.qc.total.toFixed(1)}</strong>` : "-"}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function exportCostReportCSV() {
+      const defaultCost = parseInt(document.getElementById("reportDefaultCost")?.value, 10) || 17500;
+      const sellPrice = parseInt(document.getElementById("reportSellPrice")?.value, 10) || 38000;
+      const header = "일자,배치코드,원두명,투입kg,배출kg,감량률(%),생두단가(원/kg),원두제조원가(원/kg),마진율(%),DTR(%),AUC,QC총점";
+      const rows = store.batches.map(b => {
+        const r = getBatchCostRow(b, defaultCost, sellPrice);
+        return [
+          b.roast_date, b.batch_code, `"${b.bean_name.replace(/"/g, '""')}"`,
+          r.chargeKg.toFixed(3), r.dropKg.toFixed(3), r.lossPct.toFixed(2),
+          r.greenCost, r.roastedCostPerKg, r.marginPct,
+          b.metrics.dtr, b.metrics.auc ?? "", b.qc ? b.qc.total.toFixed(2) : "",
+        ].join(",");
+      });
+      downloadText(`roast_cost_report_${new Date().toISOString().slice(0, 10)}.csv`, "\uFEFF" + [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+      showToast("원가·생산 리포트 CSV 다운로드 완료");
+    }
+
+    function downloadText(filename, content, mime = "text/plain;charset=utf-8") {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function exportObsidianMD(b) {
+      const m = b.metrics;
+      const md = [
+        `# ${b.roast_date} ${b.bean_name} (${b.batch_code})`, ``,
+        `| 항목 | 값 |`, `|---|---|`,
+        `| 로스터기 | 오즈터크 5kg |`,
+        `| 투입 / 배출 중량 | ${b.charge_weight_g}g → ${b.drop_weight_g || "-"}g (감량률 **${b.loss_rate_pct ?? "-"}%**) |`,
+        `| 총 로스팅 시간 | ${fmtMMSS(m.total_s)} |`,
+        `| 배출 온도 (Drop BT) | ${m.drop_bt ?? "-"} °C |`,
+        `| DTR / AUC | **${m.dtr}%** (${fmtMMSS(m.dev_s)}) / AUC **${m.auc ?? "-"}** |`,
+        `| 구간 비율 | 건조 ${m.drying_pct}% : 마이야르 ${m.maillard_pct}% : 디벨롭 ${m.dtr}% |`,
+        `| 진단 | ${m.diagnosis} |`, ``,
+        `## 이벤트 로그`, `| 시간 | 유형 | 내용 | BT (°C) |`, `|---|---|---|---|`,
+        ...(b.events || []).map(ev => `| ${fmtMMSS(ev.t)} | ${ev.type} | ${ev.label} | ${ev.bt ?? "-"} |`),
+        ``, `## 메모`, b.roast_notes || "-",
+      ].join("\n");
+      downloadText(`${b.roast_date}_${b.batch_code}.md`, md, "text/markdown;charset=utf-8");
+      showToast("Obsidian 마크다운(.md) 다운로드 완료");
+    }
+
+    function exportEcountCSV(batches) {
+      const header = "일자,순번,생산창고,품목코드,품목명,규격,수량(kg),단위,투입중량(g),감량률(%),적요";
+      const rows = batches.map((b, i) => [
+        b.roast_date.replace(/-/g, ""), i + 1, "로스팅실", b.batch_code,
+        `"${b.bean_name.replace(/"/g, '""')}"`, "원두", ((b.drop_weight_g || 0) / 1000).toFixed(3), "kg",
+        b.charge_weight_g || 0, b.loss_rate_pct ?? "", `"${(b.roast_notes || b.metrics.diagnosis).replace(/"/g, '""')}"`,
+      ].join(","));
+      downloadText(`ecount_roast_${new Date().toISOString().slice(0, 10)}.csv`, "\uFEFF" + [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+      showToast("이카운트 ERP CSV 다운로드 완료");
+    }
+
+    function exportDetailCSV(b) {
+      const header = "time_s,mmss,bt_c,et_c,ror_c_per_min";
+      const rows = (b.points || []).map(p => `${p.t},${fmtMMSS(p.t)},${p.bt},${p.et},${p.ror}`);
+      downloadText(`${b.batch_code}_profile.csv`, "\uFEFF" + [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+      showToast("배치 상세 CSV 다운로드 완료");
+    }
+
+    function parseAlogText(text, filename) {
+      const extractNumList = key => {
+        const m = text.match(new RegExp(`['"]${key}['"]\\s*:\\s*\\[([^\\]]+)\\]`));
+        return m ? m[1].split(",").map(v => parseFloat(v.trim())).filter(v => !isNaN(v)) : [];
+      };
+      const extractStr = key => {
+        const m = text.match(new RegExp(`['"]${key}['"]\\s*:\\s*['"]([^'"]*)['"]`));
+        return m ? m[1] : "";
+      };
+      const timex = extractNumList("timex"), temp1 = extractNumList("temp1"), temp2 = extractNumList("temp2"), timeindex = extractNumList("timeindex");
+      if (!timex.length || !temp2.length) throw new Error("유효한 .alog 온도 데이터가 없습니다.");
+      const t0 = timeindex[0] >= 0 && timex[timeindex[0]] != null ? timex[timeindex[0]] : timex[0];
+      const points = [];
+      for (let i = 0; i < timex.length; i++) {
+        const t = +(timex[i] - t0).toFixed(1);
+        if (t < 0) continue;
+        const bt = temp2[i] ?? 0, et = temp1[i] ?? bt;
+        if (bt > 0 && bt < 350) points.push({ t, bt: +bt.toFixed(2), et: +et.toFixed(2), ror: 0, etRor: 0 });
+      }
+      computeRoRSeries(points, 30);
+      const events = [{ id: "a-charge", t: 0, type: "CHARGE", label: "투입", bt: points[0]?.bt ?? 0 }];
+      [[1, "DE", "DE"], [2, "FC", "1차 크랙"], [4, "SC", "2차 크랙"], [6, "DROP", "배출"]].forEach(([idx, type, label]) => {
+        const ti = timeindex[idx];
+        if (ti > 0 && timex[ti] != null) {
+          const evT = Math.max(0, Math.round(timex[ti] - t0));
+          events.push({ id: `a-${type}`, t: evT, type, label, bt: interpolateAt(points, evT).bt });
+        }
+      });
+      const title = extractStr("title") || filename.replace(/\.alog$/i, "");
+      const roastDate = extractStr("roastisodate") || new Date().toISOString().slice(0, 10);
+      const metrics = calcMetrics(points, events, 1000, 855);
+      return {
+        id: "alog-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
+        batch_code: "ALOG-" + roastDate.replace(/-/g, "").slice(2),
+        roast_date: roastDate, roast_time: extractStr("roasttime").slice(0, 5) || "12:00",
+        bean_name: title, charge_weight_g: 1000, drop_weight_g: 855, loss_rate_pct: metrics.loss_rate_pct,
+        is_master: false, roast_notes: `Artisan 불러오기 (${filename})`, points, events, metrics,
+      };
+    }
+
+    function renderInventory() {
+      const list = document.getElementById("lotList");
+      const totalG = store.lots.reduce((a, l) => a + l.remaining_weight_g, 0);
+      document.getElementById("lotTotalSummary").textContent = `총 ${store.lots.length}개 Lot · 잔여 ${(totalG / 1000).toFixed(2)} kg`;
+      if (!store.lots.length) {
+        list.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-6 text-center col-span-2">등록된 생두 Lot이 없습니다.</p>`;
+        return;
+      }
+      list.innerHTML = store.lots.map(l => {
+        const pct = Math.min(100, Math.max(0, Math.round((l.remaining_weight_g / Math.max(1, l.initial_weight_g)) * 100)));
+        return `
+          <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold">${l.name}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">${l.origin || "-"} · 입고 ${l.received_date} · ${Number(l.unit_cost_krw || 0).toLocaleString()}원/kg</div>
+              </div>
+              <button data-del-lot="${l.id}" class="del-lot-btn text-xs text-[var(--error)] px-2 py-0.5 rounded hover:bg-[var(--secondary)]">삭제</button>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs tabular-nums">
+                <span>잔여 <strong>${(l.remaining_weight_g / 1000).toFixed(2)} kg</strong> / ${(l.initial_weight_g / 1000).toFixed(2)} kg</span><span>${pct}%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
+                <div class="h-full rounded-full bg-[var(--primary)]" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    // ==================== EVENT BINDINGS ====================
+    document.getElementById("btnMonitor").addEventListener("click", enterMonitorMode);
+    document.getElementById("btnRecord").addEventListener("click", () => enterRecordingMode(false));
+    document.getElementById("btnStopAll").addEventListener("click", stopAll);
+
+    document.getElementById("btnSimHopperDrop").addEventListener("click", () => {
+      if (live.mode !== "monitor") {
+        enterMonitorMode();
+      }
+      live.hopperDropped = true;
+      showToast("생두 호퍼 투하! BT 급강하 감지 중...");
+    });
+
+    document.getElementById("btnResetSession").addEventListener("click", () => {
+      stopLoop();
+      live.mode = "off";
+      live.monitorT = 0; live.roastT = 0;
+      live.monitorPoints = []; live.points = []; live.events = [];
+      live.tp = null; live.hopperDropped = false;
+      live.bt = parseFloat(document.getElementById("inputChargeTemp").value) || 158;
+      live.et = live.bt + 34;
+      hideStatusBanner();
+      document.getElementById("finishPanel").classList.add("hidden");
+      renderTimeline(); renderLiveUI();
+      showToast("세션 초기화 완료");
+    });
+
+    document.getElementById("btnChargeDrop").addEventListener("click", () => {
+      if (live.mode === "recording") triggerDrop();
+      else enterRecordingMode(false);
+    });
+
+    document.querySelectorAll(".ev-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const dryT = document.getElementById("inputDryTemp").value || 160;
+        const map = { DE: `DE ${dryT}°C`, FC: "1차 크랙", GAS_OFF: "가스 OFF", SC: "2차 크랙" };
+        addEvent(btn.dataset.event, map[btn.dataset.event]);
+      });
+    });
+
+    document.getElementById("inputDryTemp").addEventListener("input", e => {
+      document.getElementById("lblDryTemp").textContent = e.target.value || "160";
+    });
+
+    document.getElementById("selectRorSpan").addEventListener("change", () => {
+      computeRoRSeries(live.points, getRorSpan());
+      computeRoRSeries(live.monitorPoints, getRorSpan());
+      renderLiveUI();
+      showToast(`RoR Delta Span ${getRorSpan()}초 적용`);
+    });
+
+    document.getElementById("btnUndo5s").addEventListener("click", () => {
+      if (!live.events.length) return;
+      const last = live.events[live.events.length - 1];
+      last.t = Math.max(0, last.t - 5);
+      last.bt = interpolateAt(live.points, last.t).bt;
+      renderTimeline(); renderLiveUI();
+      showToast(`${last.label} -5초 보정 (${fmtMMSS(last.t)})`);
+    });
+
+    document.querySelectorAll(".speed-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        live.speed = Number(btn.dataset.speed);
+        document.querySelectorAll(".speed-btn").forEach(b => {
+          const active = Number(b.dataset.speed) === live.speed;
+          b.className = `speed-btn text-xs px-1.5 py-0.5 rounded ${active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "border border-[var(--border)]"}`;
+        });
+        showToast(`시뮬레이터 배속 ${live.speed}x`);
+      });
+    });
+
+    document.getElementById("gasPresetGrid").addEventListener("click", e => {
+      const btn = e.target.closest(".gas-btn");
+      if (!btn) return;
+      live.gasPct = Number(btn.dataset.gas);
+      renderPresets();
+      if (live.mode === "recording") addEvent("GAS", `가스 ${btn.dataset.label}`);
+      else renderLiveUI();
+    });
+
+    document.getElementById("damperPresetGrid").addEventListener("click", e => {
+      const btn = e.target.closest(".damper-btn");
+      if (!btn) return;
+      live.damperPct = Number(btn.dataset.damper);
+      renderPresets();
+      if (live.mode === "recording") addEvent("DAMPER", `댐퍼 ${btn.dataset.label}`);
+      else renderLiveUI();
+    });
+
+    document.getElementById("eventTimelineList").addEventListener("click", e => {
+      const adj = e.target.closest(".adj-btn");
+      if (adj) {
+        const ev = live.events.find(x => x.id === adj.dataset.adj);
+        if (ev) {
+          ev.t = Math.max(0, ev.t + Number(adj.dataset.delta));
+          ev.bt = interpolateAt(live.points, ev.t).bt;
+          renderTimeline(); renderLiveUI();
+        }
+        return;
+      }
+      const del = e.target.closest(".del-ev-btn");
+      if (del) {
+        live.events = live.events.filter(x => x.id !== del.dataset.delEv);
+        renderTimeline(); renderLiveUI();
+      }
+    });
+
+    // Crosshair hover on liveChart
+    const liveCanvas = document.getElementById("liveChart");
+    liveCanvas.addEventListener("mousemove", e => {
+      const rect = liveCanvas.getBoundingClientRect();
+      const padL = 46, padR = 48;
+      const ratio = (e.clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR);
+      live.hoverX = ratio >= 0 && ratio <= 1 ? ratio : null;
+      renderLiveUI();
+    });
+    liveCanvas.addEventListener("mouseleave", () => {
+      live.hoverX = null;
+      document.getElementById("crosshairReadout").textContent = "차트에 마우스를 올리면 정밀 수치가 표시됩니다";
+      renderLiveUI();
+    });
+
+    document.getElementById("inputDropWeight").addEventListener("input", updateFinishPreview);
+    document.getElementById("btnSaveBatch").addEventListener("click", saveCurrentBatch);
+    document.getElementById("selectGhost").addEventListener("change", renderLiveUI);
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          const active = b.dataset.tab === target;
+          b.className = `tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] ${active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--card)] text-[var(--foreground)]"}`;
+        });
+        ["cockpit", "history", "inventory", "report"].forEach(id => document.getElementById("tab-" + id).classList.toggle("hidden", id !== target));
+        if (target === "history") renderHistory();
+        if (target === "cockpit") renderLiveUI();
+        if (target === "report") renderReport();
+      });
+    });
+
+    document.getElementById("batchList").addEventListener("change", e => {
+      const chk = e.target.closest(".cmp-chk");
+      if (!chk) return;
+      const id = chk.dataset.cmp;
+      if (chk.checked) {
+        if (compareIds.length >= 3) {
+          chk.checked = false;
+          showToast("최대 3개 배치까지 동시 비교할 수 있습니다.");
+          return;
+        }
+        if (!compareIds.includes(id)) compareIds.push(id);
+        if (compareIds.length >= 2) historyViewMode = "compare";
+      } else {
+        compareIds = compareIds.filter(x => x !== id);
+      }
+      renderHistory();
+    });
+
+    document.getElementById("batchList").addEventListener("click", e => {
+      const btn = e.target.closest(".batch-item");
+      if (!btn) return;
+      selectedBatchId = btn.dataset.batch;
+      historyViewMode = "single";
+      renderHistory();
+    });
+
+    document.getElementById("btnClearCompare").addEventListener("click", () => {
+      compareIds = [];
+      historyViewMode = "single";
+      renderHistory();
+      showToast("비교 선택 초기화");
+    });
+
+    document.getElementById("btnModeCompare").addEventListener("click", () => {
+      if (compareIds.length >= 2) { historyViewMode = "compare"; renderHistory(); }
+    });
+    document.getElementById("btnModeSingle").addEventListener("click", () => {
+      historyViewMode = "single"; renderHistory();
+    });
+
+    ["selectCompareAlign", "chkCompareBT", "chkCompareRoR"].forEach(id => {
+      document.getElementById(id).addEventListener("change", () => {
+        if (historyViewMode === "compare") renderBatchCompare();
+      });
+    });
+
+    const compareCanvas = document.getElementById("compareChart");
+    compareCanvas.addEventListener("mousemove", e => {
+      const rect = compareCanvas.getBoundingClientRect();
+      const padL = 46, padR = 48;
+      const ratio = (e.clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR);
+      compareHoverX = ratio >= 0 && ratio <= 1 ? ratio : null;
+      if (historyViewMode === "compare") renderBatchCompare();
+    });
+    compareCanvas.addEventListener("mouseleave", () => {
+      compareHoverX = null;
+      document.getElementById("compareCrosshairReadout").textContent = "차트 위 마우스 호버로 시점별 ΔBT 비교";
+      if (historyViewMode === "compare") renderBatchCompare();
+    });
+
+    document.getElementById("btnToggleMaster").addEventListener("click", () => {
+      const b = store.batches.find(x => x.id === selectedBatchId);
+      if (!b) return;
+      b.is_master = !b.is_master;
+      saveStore(); renderSelectors(); renderHistory();
+      showToast(b.is_master ? "마스터(고스트)로 지정됨" : "마스터 해제됨");
+    });
+    document.getElementById("btnExportObsidian").addEventListener("click", () => { const b = store.batches.find(x => x.id === selectedBatchId); if (b) exportObsidianMD(b); });
+    document.getElementById("btnExportDetailCSV").addEventListener("click", () => { const b = store.batches.find(x => x.id === selectedBatchId); if (b) exportDetailCSV(b); });
+    document.getElementById("btnExportEcountAll").addEventListener("click", () => exportEcountCSV(store.batches));
+    document.getElementById("btnDeleteBatch").addEventListener("click", () => {
+      store.batches = store.batches.filter(x => x.id !== selectedBatchId);
+      selectedBatchId = store.batches[0]?.id || null;
+      saveStore(); renderSelectors(); renderHistory();
+      showToast("배치 삭제 완료");
+    });
+
+    document.getElementById("inputAlogFiles").addEventListener("change", async e => {
+      let ok = 0;
+      for (const f of Array.from(e.target.files || [])) {
+        try {
+          const batch = parseAlogText(await f.text(), f.name);
+          store.batches.unshift(batch); selectedBatchId = batch.id; ok++;
+        } catch (err) { showToast(`파싱 실패(${f.name}): ${err.message}`); }
+      }
+      if (ok > 0) { saveStore(); renderSelectors(); renderHistory(); showToast(`.alog ${ok}건 임포트 완료`); }
+      e.target.value = "";
+    });
+
+    document.getElementById("btnAddLot").addEventListener("click", () => {
+      const name = document.getElementById("lotName").value.trim();
+      const weight = parseFloat(document.getElementById("lotWeight").value) || 0;
+      if (!name || weight <= 0) { showToast("생두 품명과 입고 중량을 입력해 주세요."); return; }
+      store.lots.unshift({
+        id: "lot-" + Date.now(), name, origin: document.getElementById("lotOrigin").value.trim(),
+        received_date: new Date().toISOString().slice(0, 10), initial_weight_g: weight, remaining_weight_g: weight,
+        unit_cost_krw: parseInt(document.getElementById("lotCost").value, 10) || 0,
+      });
+      document.getElementById("lotName").value = "";
+      saveStore(); renderSelectors(); renderInventory();
+      showToast("생두 Lot 등록 완료");
+    });
+    document.getElementById("lotList").addEventListener("click", e => {
+      const btn = e.target.closest(".del-lot-btn");
+      if (!btn) return;
+      store.lots = store.lots.filter(l => l.id !== btn.dataset.delLot);
+      saveStore(); renderSelectors(); renderInventory();
+    });
+
+    document.getElementById("btnExportBackup").addEventListener("click", () => {
+      downloadText(`roast_cockpit_backup_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(store, null, 2), "application/json");
+      showToast("전체 데이터 JSON 백업 완료");
+    });
+    document.getElementById("inputRestoreBackup").addEventListener("change", async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!Array.isArray(parsed.batches)) throw new Error("올바른 백업 파일이 아닙니다.");
+        store = parsed; saveStore(); renderSelectors(); renderHistory(); renderInventory(); renderLiveUI();
+        showToast("백업 복원 완료");
+      } catch (err) { showToast("복원 실패: " + err.message); }
+      e.target.value = "";
+    });
+
+    window.addEventListener("keydown", e => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+      if (document.getElementById("tab-cockpit").classList.contains("hidden")) return;
+      if (e.code === "Space") { e.preventDefault(); live.mode === "recording" ? triggerDrop() : enterRecordingMode(false); }
+      else if (e.key === "1") addEvent("DE", `DE ${document.getElementById("inputDryTemp").value || 160}°C`);
+      else if (e.key === "2") addEvent("FC", "1차 크랙");
+      else if (e.key === "3") addEvent("GAS_OFF", "가스 OFF");
+      else if (e.key === "4") addEvent("SC", "2차 크랙");
+      else if (e.key === "z" || e.key === "Z") document.getElementById("btnUndo5s").click();
+    });
+
+    document.getElementById("btnTestBeep").addEventListener("click", () => {
+      playAlarmBeep(false);
+      showToast("🔔 알람 사운드 테스트 완료");
+    });
+
+    document.getElementById("btnAddAlarm").addEventListener("click", () => {
+      const type = document.getElementById("newAlarmType").value;
+      const val = parseFloat(document.getElementById("newAlarmVal").value);
+      const msg = document.getElementById("newAlarmMsg").value.trim() || `${type} ${val} 도달 알림`;
+      if (isNaN(val)) { showToast("알람 기준 값을 입력해 주세요."); return; }
+      alarmRules.push({ id: "al-" + Date.now(), enabled: true, type, value: val, msg, triggered: false });
+      document.getElementById("newAlarmMsg").value = "";
+      saveAlarms();
+      renderAlarmRules();
+      showToast("커스텀 알람 추가 완료");
+    });
+
+    document.getElementById("alarmRulesList").addEventListener("change", e => {
+      const chk = e.target.closest(".alarm-toggle");
+      if (!chk) return;
+      const r = alarmRules.find(x => x.id === chk.dataset.alarmToggle);
+      if (r) { r.enabled = chk.checked; saveAlarms(); }
+    });
+
+    document.getElementById("alarmRulesList").addEventListener("click", e => {
+      const btn = e.target.closest(".alarm-del");
+      if (!btn) return;
+      alarmRules = alarmRules.filter(x => x.id !== btn.dataset.alarmDel);
+      saveAlarms();
+      renderAlarmRules();
+    });
+
+    document.querySelectorAll(".qc-input").forEach(inp => inp.addEventListener("input", updateQCTotalPreview));
+    document.getElementById("btnSaveQC").addEventListener("click", () => {
+      const b = store.batches.find(x => x.id === selectedBatchId);
+      if (!b) return;
+      const total = updateQCTotalPreview();
+      b.qc = {
+        flavor: parseFloat(document.getElementById("qcFlavor").value) || 0,
+        acidity: parseFloat(document.getElementById("qcAcidity").value) || 0,
+        sweetness: parseFloat(document.getElementById("qcSweetness").value) || 0,
+        body: parseFloat(document.getElementById("qcBody").value) || 0,
+        balance: parseFloat(document.getElementById("qcBalance").value) || 0,
+        total,
+        notes: document.getElementById("qcNotes").value.trim(),
+        date: new Date().toISOString().slice(0, 10),
+      };
+      saveStore();
+      renderHistory();
+      renderReport();
+      showToast(`QC 커핑 저장 완료 (${total.toFixed(2)}점)`);
+    });
+
+    ["reportDefaultCost", "reportSellPrice"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderReport);
+    });
+    document.getElementById("btnExportCostCSV").addEventListener("click", exportCostReportCSV);
+
+    document.getElementById("btnConnectFolder").addEventListener("click", connectSyncFolder);
+    document.getElementById("btnDownloadSelf").addEventListener("click", () => {
+      const clone = document.documentElement.cloneNode(true);
+      clone.querySelectorAll("style").forEach(st => { if (st.id !== "rc-base-style") st.remove(); });
+      const htmlSrc = "<!DOCTYPE html>\n" + clone.outerHTML;
+      downloadText("ROAST_COCKPIT.html", htmlSrc, "text/html;charset=utf-8");
+      showToast("ROAST_COCKPIT.html 파일 저장 완료");
+    });
+
+    const btnToggleTheme = document.getElementById("btnToggleTheme");
+    if (btnToggleTheme) {
+      const syncThemeBtn = () => {
+        const isDark = document.documentElement.classList.contains("dark");
+        btnToggleTheme.textContent = isDark ? "☀️" : "🌙";
+        btnToggleTheme.title = isDark ? "라이트 모드로 전환" : "다크 모드로 전환";
+      };
+      syncThemeBtn();
+      btnToggleTheme.addEventListener("click", () => {
+        const cl = document.documentElement.classList;
+        const nextDark = !cl.contains("dark");
+        cl.remove("light", "dark");
+        cl.add(nextDark ? "dark" : "light");
+        try { localStorage.setItem("roast_cockpit_theme", nextDark ? "dark" : "light"); } catch (_) {}
+        syncThemeBtn();
+        window.dispatchEvent(new Event("themechange"));
+      });
+    }
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+    document.getElementById("btnCopyFinishReport").addEventListener("click", async () => {
+      const md = buildBatchMarkdown(buildDraftBatchObj());
+      try {
+        await navigator.clipboard.writeText(md);
+        showToast("주요 리포트(마크다운) 클립보드 복사 완료");
+      } catch (_) {
+        downloadText("roast_report_draft.md", md, "text/markdown;charset=utf-8");
+        showToast("주요 리포트 파일 다운로드 완료");
+      }
+    });
+
+    document.getElementById("chkPathIntegral").addEventListener("change", renderLiveUI);
+
+    window.addEventListener("themechange", () => { renderLiveUI(); renderHistory(); });
+    window.addEventListener("resize", () => { renderLiveUI(); renderHistory(); });
+
+    renderPresets(); renderSelectors(); renderTimeline(); renderAlarmRules(); renderHistory(); renderInventory(); renderReport(); renderLiveUI();
+  </script>
+
+</body>
+</html>
