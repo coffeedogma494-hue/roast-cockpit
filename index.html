@@ -89,7 +89,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base font-bold tracking-tight">ROAST COCKPIT</h1>
-            <span id="appVersionBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.1</span>
+            <span id="appVersionBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.2</span>
             <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
               <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
               <span id="modeText">대기 (OFF)</span>
@@ -501,82 +501,65 @@
             <div id="eventTimelineList" class="space-y-1.5 max-h-[240px] overflow-y-auto pr-1"><p class="text-xs text-[var(--muted-foreground)] py-8 text-center">상단의 [▶ 데이터 수집 (ON)] 또는 [⏺ 기록 시작 (REC)]을 누르면 즉시 시작됩니다.</p></div>
           </div>
 
-          <!-- Smart Alarm Engine -->
+          <!-- Smart Alarm Engine (System Integration + Pre-Alert Countdown) -->
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-xs font-semibold">스마트 알람 엔진 (선행 경보 · 사운드)</h2>
-              <button id="btnTestBeep" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">음 테스트</button>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <h2 class="text-xs font-semibold">스마트 시스템 알람 (30초 전 예고 · OS 연동)</h2>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="btnReqNotifPerm" type="button" class="text-[11px] px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold">🖥️ OS 알림 권한</button>
+                <button id="btnTestBeep" type="button" class="text-[11px] px-2 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] font-semibold">🔔 시스템 테스트</button>
+              </div>
             </div>
-            <div id="alarmRulesList" class="space-y-1.5 max-h-[180px] overflow-y-auto pr-1">
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
-          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
-            <input type="checkbox" data-alarm-toggle="al-de" checked="" class="alarm-toggle accent-[var(--primary)] shrink-0">
-            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">BT ≥ 160°C</span>
-            <span class="truncate">DE 옐로우 구간 진입 — 댐퍼 70→90 점검</span>
-          </label>
-          <div class="flex items-center gap-1 shrink-0">
-            <span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>
-            <button data-alarm-del="al-de" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
-          </div>
-        </div>
-      
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
-          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
-            <input type="checkbox" data-alarm-toggle="al-pre1c" checked="" class="alarm-toggle accent-[var(--primary)] shrink-0">
-            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">BT ≥ 180°C</span>
-            <span class="truncate">1차 크랙 임박(4°C 전) — 가스 1단계 하향 준비</span>
-          </label>
-          <div class="flex items-center gap-1 shrink-0">
-            <span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>
-            <button data-alarm-del="al-pre1c" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
-          </div>
-        </div>
-      
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
-          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
-            <input type="checkbox" data-alarm-toggle="al-dev75" checked="" class="alarm-toggle accent-[var(--primary)] shrink-0">
-            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">1C +75s</span>
-            <span class="truncate">디벨롭 1분 15초 경과 — 배출 색도·향미 확인</span>
-          </label>
-          <div class="flex items-center gap-1 shrink-0">
-            <span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>
-            <button data-alarm-del="al-dev75" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
-          </div>
-        </div>
-      
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
-          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
-            <input type="checkbox" data-alarm-toggle="al-crash" checked="" class="alarm-toggle accent-[var(--primary)] shrink-0">
-            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">RoR 급락 ≤ -4</span>
-            <span class="truncate">RoR 급락(Crash) 감지 — 베이크드·스톨 주의</span>
-          </label>
-          <div class="flex items-center gap-1 shrink-0">
-            <span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>
-            <button data-alarm-del="al-crash" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
-          </div>
-        </div>
-      
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
-          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
-            <input type="checkbox" data-alarm-toggle="al-lead" checked="" class="alarm-toggle accent-[var(--primary)] shrink-0">
-            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">+60s 편차 ≥ 3°C</span>
-            <span class="truncate">경로적분 +60s 고스트 이탈 경보 — 화력 선제 조절</span>
-          </label>
-          <div class="flex items-center gap-1 shrink-0">
-            <span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>
-            <button data-alarm-del="al-lead" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
-          </div>
-        </div>
-      </div>
-            <div class="pt-2 border-t border-[var(--border)] grid grid-cols-12 gap-1.5 items-center text-xs">
-              <select id="newAlarmType" class="col-span-4 px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)]">
-                <option value="bt">BT 도달(°C)</option>
-                <option value="dev_s">1C 후(초)</option>
-                <option value="dtr">DTR(%)</option>
-              </select>
-              <input id="newAlarmVal" type="number" placeholder="값" value="195" class="col-span-2 px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] tabular-nums">
-              <input id="newAlarmMsg" type="text" placeholder="안내 메시지" class="col-span-4 px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)]">
-              <button id="btnAddAlarm" class="col-span-2 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">추가</button>
+
+            <!-- System Output Channels Strip -->
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] pb-1.5 border-b border-[var(--border)]">
+              <label class="inline-flex items-center gap-1 px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] cursor-pointer" title="브라우저 Notification API로 컴퓨터 시스템 알림 배너를 띄웁니다">
+                <input id="chkAlarmOSNotif" type="checkbox" checked="" class="accent-[var(--primary)]">
+                <span>🖥️ OS 알림</span>
+              </label>
+              <label class="inline-flex items-center gap-1 px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] cursor-pointer" title="한국어 음성(TTS)으로 시점 예고 및 도달을 읽어줍니다">
+                <input id="chkAlarmTTS" type="checkbox" checked="" class="accent-[var(--primary)]">
+                <span>🗣️ 음성 안내</span>
+              </label>
+              <label class="inline-flex items-center gap-1 px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] cursor-pointer" title="M1 브릿지 연결 시 macOS 네이티브 알림센터·시스템 사운드를 함께 울립니다">
+                <input id="chkAlarmMacBridge" type="checkbox" checked="" class="accent-[var(--primary)]">
+                <span>🍎 Mac 브릿지</span>
+              </label>
+              <label class="inline-flex items-center gap-1 px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] cursor-pointer" title="자동 투입 / TP / DE(옐로우) / 배출감지 시점마다 시스템 알람을 자동 발송합니다">
+                <input id="chkAlarmAutoMark" type="checkbox" checked="" class="accent-[var(--primary)]">
+                <span>🏷️ 자동마킹 연동</span>
+              </label>
+            </div>
+
+            <div id="alarmRulesList" class="space-y-1.5 max-h-[220px] overflow-y-auto pr-1"></div>
+
+            <!-- Add Custom Pre-Alert / Trigger Rule -->
+            <div class="pt-2 border-t border-[var(--border)] space-y-1.5 text-xs">
+              <div class="grid grid-cols-12 gap-1.5 items-center">
+                <select id="newAlarmType" class="col-span-5 px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)]">
+                  <option value="auto_de">DE 옐로우 (자동기준 연동)</option>
+                  <option value="bt">BT 온도 도달 (°C)</option>
+                  <option value="time_s">로스팅 경과 시간 (초)</option>
+                  <option value="dev_s">1C 후 경과 (초)</option>
+                  <option value="dtr">목표 DTR (%)</option>
+                  <option value="ghost_fc">고스트 1차 크랙 시점</option>
+                  <option value="ghost_drop">고스트 배출 시점</option>
+                </select>
+                <input id="newAlarmVal" type="number" placeholder="값" value="160" class="col-span-3 px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] tabular-nums">
+                <select id="newAlarmPreSec" class="col-span-4 px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)]" title="목표 시점 도달 전 미리 알람을 울릴 시간">
+                  <option value="30" selected="">⏳ 30초 전 예고</option>
+                  <option value="15">⏳ 15초 전 예고</option>
+                  <option value="45">⏳ 45초 전 예고</option>
+                  <option value="60">⏳ 60초 전 예고</option>
+                  <option value="0">예고 없음 (정시만)</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-12 gap-1.5 items-center">
+                <input id="newAlarmMsg" type="text" placeholder="알람 안내 메시지 (음성·시스템 알림 내용)" class="col-span-9 px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)]">
+                <button id="btnAddAlarm" type="button" class="col-span-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">알람 추가</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1525,6 +1508,7 @@
         const pPrev = live.monitorPoints[live.monitorPoints.length - 4];
         if (pPrev.bt - pNow.bt >= 3.5) {
           enterRecordingMode(true, "자동 투입 감지 (BT 급강하)");
+          notifyAutoMarkEvent("CHARGE", `자동 투입 감지 (BT ${pNow.bt.toFixed(1)}°C) — 기록 시작됨`);
         }
       }
     }
@@ -1551,28 +1535,33 @@
             bt: +live.tp.bt.toFixed(1),
           });
           renderTimeline();
-          showToast(`터닝포인트 자동 감지: ${fmtMMSS(live.tp.t)} / ${live.tp.bt.toFixed(1)}°C`);
+          const tpMsg = `터닝포인트(TP) 자동 감지: ${fmtMMSS(live.tp.t)} / ${live.tp.bt.toFixed(1)}°C`;
+          showToast(tpMsg);
+          notifyAutoMarkEvent("TP", tpMsg);
         }
       }
 
-      // Auto-DRY (DE) detection
+      // Auto-DRY (DE / Yellow) detection
       const dryTarget = parseFloat(document.getElementById("inputDryTemp").value) || 160;
       if (document.getElementById("chkAutoDry").checked && !live.autoDryMarked && t > 120 && pt.bt >= dryTarget) {
         if (!live.events.some(e => e.type === "DE")) {
           live.autoDryMarked = true;
           addEvent("DE", `DE ${dryTarget}°C (자동)`);
+          notifyAutoMarkEvent("DE", `DE 옐로우(${dryTarget}°C) 자동 마킹 도달 — 마이야르 구간 진입`);
         }
       }
 
       // Auto-DROP suggestion after 1C when reaching typical drop temp (>= 206°C)
       if (document.getElementById("chkAutoDrop").checked && !live.autoDropPrompted && live.events.some(e => e.type === "FC") && pt.bt >= 206) {
         live.autoDropPrompted = true;
+        const dropMsg = `배출 시점 도달 감지 (BT ${pt.bt.toFixed(1)}°C) — 배출 준비하세요`;
         showStatusBanner(
           `배출 시점 도달 감지 (BT ${pt.bt.toFixed(1)}°C) — 지금 배출(DROP)하시겠습니까?`,
           `<button id="btnQuickDropNow" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">지금 배출 (Space)</button>`
         );
         const qBtn = document.getElementById("btnQuickDropNow");
         if (qBtn) qBtn.addEventListener("click", () => triggerDrop());
+        notifyAutoMarkEvent("DROP", dropMsg, true);
       }
     }
 
@@ -1842,110 +1831,448 @@
       return { center, upper, lower, pred60, drop205T, rorAccelPerMin, rorTrend };
     }
 
-    // ==================== SMART ALARM ENGINE (WEB AUDIO) ====================
-    const ALARM_STORAGE_KEY = "roast_cockpit_alarms_v1";
+    // ==================== SMART SYSTEM ALARM ENGINE (OS NOTIF · TTS · MAC BRIDGE · PRE-ALERT) ====================
+    const ALARM_STORAGE_KEY = "roast_cockpit_alarms_v2";
+    const ALARM_LEGACY_KEY = "roast_cockpit_alarms_v1";
+    const ALARM_SYS_CFG_KEY = "roast_cockpit_alarm_sys_v1";
+
+    const PRE_ALERT_CAPABLE_TYPES = new Set(["auto_de", "bt", "time_s", "dev_s", "dtr", "ghost_fc", "ghost_drop"]);
+
     const DEFAULT_ALARMS = [
-      { id: "al-de", enabled: true, type: "bt", value: 160, msg: "DE 옐로우 구간 진입 — 댐퍼 70→90 점검", triggered: false },
-      { id: "al-pre1c", enabled: true, type: "bt", value: 180, msg: "1차 크랙 임박(4°C 전) — 가스 1단계 하향 준비", triggered: false },
-      { id: "al-dev75", enabled: true, type: "dev_s", value: 75, msg: "디벨롭 1분 15초 경과 — 배출 색도·향미 확인", triggered: false },
-      { id: "al-crash", enabled: true, type: "ror_crash", value: -4.0, msg: "RoR 급락(Crash) 감지 — 베이크드·스톨 주의", triggered: false },
-      { id: "al-lead", enabled: true, type: "lead_ghost", value: 3.0, msg: "경로적분 +60s 고스트 이탈 경보 — 화력 선제 조절", triggered: false },
+      { id: "al-de", enabled: true, type: "auto_de", value: 160, preSec: 30, msg: "DE 옐로우(수분 증발) 진입 — 댐퍼 70→90 점검", triggered: false, preTriggered: false, etaSec: null },
+      { id: "al-pre1c", enabled: true, type: "bt", value: 184, preSec: 30, msg: "1차 크랙 진입 구간 — 가스 1단계 하향 준비", triggered: false, preTriggered: false, etaSec: null },
+      { id: "al-ghost1c", enabled: true, type: "ghost_fc", value: 0, preSec: 30, msg: "고스트 마스터 1차 크랙 시점 도달", triggered: false, preTriggered: false, etaSec: null },
+      { id: "al-dev75", enabled: true, type: "dev_s", value: 75, preSec: 30, msg: "디벨롭 1분 15초 경과 — 배출 색도·향미 확인", triggered: false, preTriggered: false, etaSec: null },
+      { id: "al-crash", enabled: true, type: "ror_crash", value: -4.0, preSec: 0, msg: "RoR 급락(Crash) 감지 — 베이크드·스톨 주의", triggered: false, preTriggered: false, etaSec: null },
+      { id: "al-lead", enabled: true, type: "lead_ghost", value: 3.0, preSec: 0, msg: "경로적분 +60s 고스트 이탈 경보 — 화력 선제 조절", triggered: false, preTriggered: false, etaSec: null },
     ];
+
+    function loadAlarmSysCfg() {
+      const defaults = { osNotif: true, tts: true, macBridge: true, autoMark: true };
+      try {
+        const raw = localStorage.getItem(ALARM_SYS_CFG_KEY);
+        if (raw) return { ...defaults, ...JSON.parse(raw) };
+      } catch (_) {}
+      return defaults;
+    }
+    const alarmSysCfg = loadAlarmSysCfg();
+    function saveAlarmSysCfg() {
+      try { localStorage.setItem(ALARM_SYS_CFG_KEY, JSON.stringify(alarmSysCfg)); } catch (_) {}
+    }
+
+    function normalizeAlarmRule(a) {
+      const preCapable = PRE_ALERT_CAPABLE_TYPES.has(a.type);
+      const defaultPre = preCapable ? 30 : 0;
+      return {
+        ...a,
+        preSec: typeof a.preSec === "number" ? a.preSec : defaultPre,
+        triggered: false,
+        preTriggered: false,
+        etaSec: null,
+      };
+    }
 
     function loadAlarms() {
       try {
-        const raw = localStorage.getItem(ALARM_STORAGE_KEY);
+        const raw = localStorage.getItem(ALARM_STORAGE_KEY) || localStorage.getItem(ALARM_LEGACY_KEY);
         if (raw) {
           const arr = JSON.parse(raw);
-          if (Array.isArray(arr) && arr.length) return arr.map(a => ({ ...a, triggered: false }));
+          if (Array.isArray(arr) && arr.length) return arr.map(normalizeAlarmRule);
         }
       } catch (_) {}
-      return DEFAULT_ALARMS.map(a => ({ ...a }));
+      return DEFAULT_ALARMS.map(normalizeAlarmRule);
     }
 
     let alarmRules = loadAlarms();
     function saveAlarms() {
-      try { localStorage.setItem(ALARM_STORAGE_KEY, JSON.stringify(alarmRules.map(({ triggered, ...rest }) => rest))); } catch (_) {}
+      try {
+        const cleaned = alarmRules.map(({ triggered, preTriggered, etaSec, ...rest }) => rest);
+        localStorage.setItem(ALARM_STORAGE_KEY, JSON.stringify(cleaned));
+      } catch (_) {}
     }
 
     function resetAlarmTriggers() {
-      alarmRules.forEach(a => { a.triggered = false; });
+      alarmRules.forEach(a => { a.triggered = false; a.preTriggered = false; a.etaSec = null; });
       renderAlarmRules();
     }
 
     let audioCtx = null;
-    function playAlarmBeep(urgent = false) {
+    function playAlarmBeep(kind = "trigger") {
       if (!document.getElementById("chkAlarmSound")?.checked) return;
+      // Backward compatibility if boolean was passed
+      if (kind === true) kind = "urgent";
+      else if (kind === false) kind = "trigger";
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         if (!audioCtx) audioCtx = new AC();
         if (audioCtx.state === "suspended") audioCtx.resume();
-        const freqs = urgent ? [880, 1175, 880] : [740, 988];
+        const patterns = {
+          pre: [587.3, 784.0],          // Gentle ascending chime (D5 -> G5) for 30s pre-alert
+          automark: [659.3, 880.0],     // Crisp chime (E5 -> A5) for auto-mark events
+          trigger: [740.0, 987.8],      // Clear alert (F#5 -> B5) for point arrival
+          urgent: [880.0, 1174.7, 880.0], // Urgent 3-tone alert for Crash/Drop/Deviation
+        };
+        const freqs = patterns[kind] || patterns.trigger;
         freqs.forEach((f, idx) => {
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
-          osc.type = "sine";
+          osc.type = kind === "urgent" ? "triangle" : "sine";
           osc.frequency.value = f;
           const start = audioCtx.currentTime + idx * 0.14;
           gain.gain.setValueAtTime(0.001, start);
-          gain.gain.exponentialRampToValueAtTime(0.14, start + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+          gain.gain.exponentialRampToValueAtTime(kind === "urgent" ? 0.18 : 0.14, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.13);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
           osc.start(start);
-          osc.stop(start + 0.13);
+          osc.stop(start + 0.14);
         });
       } catch (_) {}
     }
 
-    function evaluateAlarms(lastPt, metrics, forecast, ghostLeadDiff) {
+    function speakKoreanAlert(text) {
+      if (!alarmSysCfg.tts || !("speechSynthesis" in window)) return false;
+      try {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = "ko-KR";
+        utt.rate = 1.08;
+        utt.pitch = 1.0;
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        const koVoice = voices.find(v => (v.lang || "").toLowerCase().startsWith("ko"));
+        if (koVoice) utt.voice = koVoice;
+        window.speechSynthesis.speak(utt);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function updateNotifPermButton() {
+      const btn = document.getElementById("btnReqNotifPerm");
+      if (!btn) return;
+      if (!("Notification" in window)) {
+        btn.textContent = "🖥️ OS 알림 미지원";
+        btn.disabled = true;
+        return;
+      }
+      const p = Notification.permission;
+      if (p === "granted") {
+        btn.textContent = "🖥️ OS 알림 허용됨";
+        btn.className = "text-[11px] px-2 py-0.5 rounded border border-[var(--success)] text-[var(--success)] font-semibold";
+      } else if (p === "denied") {
+        btn.textContent = "🖥️ OS 알림 차단됨";
+        btn.className = "text-[11px] px-2 py-0.5 rounded border border-[var(--error)] text-[var(--error)] font-semibold";
+      } else {
+        btn.textContent = "🖥️ OS 알림 허용하기";
+        btn.className = "text-[11px] px-2 py-0.5 rounded border border-[var(--warning)] text-[var(--warning)] hover:bg-[var(--secondary)] font-semibold";
+      }
+    }
+
+    async function requestOSNotificationPermission() {
+      if (!("Notification" in window)) {
+        showToast("이 브라우저는 OS 시스템 알림을 지원하지 않습니다.");
+        return;
+      }
+      if (Notification.permission === "granted") {
+        showToast("이미 OS 시스템 알림이 허용되어 있습니다.");
+        updateNotifPermButton();
+        return;
+      }
+      try {
+        const res = await Notification.requestPermission();
+        updateNotifPermButton();
+        if (res === "granted") {
+          showToast("✅ 컴퓨터 OS 시스템 알림 허용 완료!");
+          new Notification("ROAST COCKPIT 시스템 알림 연동됨", {
+            body: "옐로우(DE)·자동 마킹·30초 전 예고 알람이 시스템 알림으로 표시됩니다.",
+            icon: "./icons/icon-192.png",
+          });
+        } else {
+          showToast("OS 알림 권한이 거부되었습니다. 브라우저/macOS 알림 설정에서 허용해 주세요.");
+        }
+      } catch (err) {
+        showToast("OS 알림 권한 요청 오류: " + err.message);
+      }
+    }
+
+    const _recentAlertTags = new Map();
+    function dispatchSystemAlert({ title, message, kind = "trigger", sound = "Glass", dedupeKey = "" }) {
+      const now = Date.now();
+      if (dedupeKey) {
+        const prev = _recentAlertTags.get(dedupeKey) || 0;
+        if (now - prev < 3500) return;
+        _recentAlertTags.set(dedupeKey, now);
+      }
+
+      // 1) Web Audio chime
+      playAlarmBeep(kind);
+
+      // 2) Browser Korean TTS (foreground); if tab is hidden and Mac bridge is connected, let macOS `say` speak
+      let spokeInBrowser = false;
+      if (alarmSysCfg.tts && !document.hidden) {
+        spokeInBrowser = speakKoreanAlert(message);
+      }
+
+      // 3) Browser OS System Notification Banner (macOS Notification Center / Windows Action Center)
+      if (alarmSysCfg.osNotif && "Notification" in window && Notification.permission === "granted") {
+        try {
+          new Notification(title, {
+            body: message,
+            icon: "./icons/icon-192.png",
+            tag: dedupeKey || `rc-alert-${now}`,
+            requireInteraction: kind === "urgent",
+          });
+        } catch (_) {}
+      }
+
+      // 4) Local M1 macOS Native Bridge Notification (osascript + afplay + optional say)
+      if (alarmSysCfg.macBridge && bridge.status === "connected") {
+        const macSound = sound || (kind === "urgent" ? "Sosumi" : kind === "pre" ? "Ping" : "Glass");
+        sendBridgeCmd({
+          cmd: "system_alarm",
+          title,
+          message,
+          sound: macSound,
+          speak: Boolean(alarmSysCfg.tts && !spokeInBrowser),
+          urgent: kind === "urgent",
+        });
+      }
+    }
+
+    function notifyAutoMarkEvent(evType, message, urgent = false) {
+      if (!alarmSysCfg.autoMark) return;
+      const titles = {
+        CHARGE: "🔥 자동 투입(CHARGE) 감지",
+        TP: "🔄 터닝포인트(TP) 자동 마킹",
+        DE: "🌾 옐로우(DE) 자동 마킹 도달",
+        DROP: "🚨 배출 시점(DROP) 도달 감지",
+      };
+      dispatchSystemAlert({
+        title: titles[evType] || `🏷️ 자동 마킹 (${evType})`,
+        message,
+        kind: urgent ? "urgent" : "automark",
+        sound: urgent ? "Sosumi" : "Glass",
+        dedupeKey: `ev-${evType}`,
+      });
+    }
+
+    function estimateSecondsToBT(targetBt, lastPt, forecast) {
+      if (!lastPt) return null;
+      // Avoid false ETA during initial post-charge BT drop before Turning Point
+      if (live.roastT < 75 && (lastPt.ror || 0) <= 0.5) return null;
+      if (lastPt.bt >= targetBt) return 0;
+
+      // 1) High-precision crossing from Path-Integral +120s forecast
+      if (forecast && Array.isArray(forecast.center) && forecast.center.length >= 2) {
+        const pts = forecast.center;
+        for (let i = 1; i < pts.length; i++) {
+          if (pts[i].bt >= targetBt && pts[i - 1].bt < targetBt) {
+            const frac = (targetBt - pts[i - 1].bt) / Math.max(0.001, pts[i].bt - pts[i - 1].bt);
+            const crossT = pts[i - 1].t + frac * (pts[i].t - pts[i - 1].t);
+            return Math.max(0, crossT - lastPt.t);
+          }
+        }
+        // Beyond +120s: extrapolate with forecast tail slope
+        const tailEnd = pts[pts.length - 1];
+        const tailPrev = pts[Math.max(0, pts.length - 16)];
+        const tailRate = (tailEnd.bt - tailPrev.bt) / Math.max(1, tailEnd.t - tailPrev.t);
+        if (tailRate > 0.02) {
+          const est = (tailEnd.t - lastPt.t) + (targetBt - tailEnd.bt) / tailRate;
+          return est <= 900 ? est : null;
+        }
+      }
+
+      // 2) Fallback: linear RoR extrapolation
+      const ratePerSec = (lastPt.ror || 0) / 60;
+      if (ratePerSec > 0.02) {
+        const est = (targetBt - lastPt.bt) / ratePerSec;
+        return est <= 900 ? est : null;
+      }
+      return null;
+    }
+
+    function getGhostEventTime(ghost, evType) {
+      if (!ghost || !Array.isArray(ghost.events)) return null;
+      const ev = ghost.events.find(e => e.type === evType);
+      return ev && typeof ev.t === "number" ? ev.t : null;
+    }
+
+    function computeRuleEtaSec(rule, lastPt, metrics, forecast, ghost) {
+      if (rule.type === "auto_de") {
+        const dryTarget = parseFloat(document.getElementById("inputDryTemp")?.value) || 160;
+        return estimateSecondsToBT(dryTarget, lastPt, forecast);
+      }
+      if (rule.type === "bt") {
+        return estimateSecondsToBT(rule.value, lastPt, forecast);
+      }
+      if (rule.type === "time_s") {
+        return rule.value - live.roastT;
+      }
+      if (rule.type === "dev_s") {
+        if (metrics.fc_s == null) return null;
+        return rule.value - metrics.dev_s;
+      }
+      if (rule.type === "dtr") {
+        if (metrics.fc_s == null || metrics.fc_s <= 0 || rule.value <= 0 || rule.value >= 90) return null;
+        const targetTotalT = metrics.fc_s / (1 - rule.value / 100);
+        return targetTotalT - live.roastT;
+      }
+      if (rule.type === "ghost_fc") {
+        const gt = getGhostEventTime(ghost, "FC");
+        return gt != null ? gt - live.roastT : null;
+      }
+      if (rule.type === "ghost_drop") {
+        const gt = getGhostEventTime(ghost, "DROP");
+        return gt != null ? gt - live.roastT : null;
+      }
+      return null;
+    }
+
+    function evaluateAlarms(lastPt, metrics, forecast, ghostLeadDiff, ghost) {
       if (live.mode !== "recording") return;
-      let changed = false;
+      let uiNeedsRefresh = false;
+
       for (const rule of alarmRules) {
-        if (!rule.enabled || rule.triggered) continue;
+        if (!rule.enabled) {
+          rule.etaSec = null;
+          continue;
+        }
+        if (rule.triggered) {
+          rule.etaSec = 0;
+          continue;
+        }
+
+        const etaSec = computeRuleEtaSec(rule, lastPt, metrics, forecast, ghost);
+        const prevRounded = rule.etaSec == null ? null : Math.round(rule.etaSec);
+        const nextRounded = etaSec == null ? null : Math.max(0, Math.round(etaSec));
+        rule.etaSec = nextRounded;
+        if (prevRounded !== nextRounded) uiNeedsRefresh = true;
+
+        // Stage 1: Pre-Alert (e.g., 30 seconds before milestone arrives!)
+        const preSec = Number(rule.preSec) || 0;
+        if (preSec > 0 && !rule.preTriggered && etaSec != null && etaSec > 2 && etaSec <= preSec) {
+          rule.preTriggered = true;
+          uiNeedsRefresh = true;
+          const remain = Math.max(1, Math.round(etaSec));
+          const preMsg = `${remain}초 후 예정: ${rule.msg}`;
+          dispatchSystemAlert({
+            title: `⏳ ${remain}초 전 선행 알람`,
+            message: preMsg,
+            kind: "pre",
+            sound: "Ping",
+            dedupeKey: `pre-${rule.id}`,
+          });
+          showStatusBanner(`⏳ [${remain}초 전 예고] ${rule.msg}`, "");
+          showToast(`⏳ ${preMsg}`);
+        }
+
+        // Stage 2: Exact Trigger on Milestone Arrival
         let hit = false;
-        if (rule.type === "bt" && live.roastT > 90 && lastPt.bt >= rule.value) hit = true;
+        const dryTarget = parseFloat(document.getElementById("inputDryTemp")?.value) || 160;
+        if (rule.type === "auto_de" && live.roastT > 120 && lastPt.bt >= dryTarget) hit = true;
+        else if (rule.type === "bt" && live.roastT > 90 && lastPt.bt >= rule.value) hit = true;
+        else if (rule.type === "time_s" && live.roastT >= rule.value) hit = true;
         else if (rule.type === "dev_s" && metrics.fc_s != null && metrics.dev_s >= rule.value) hit = true;
-        else if (rule.type === "dtr" && metrics.dtr >= rule.value) hit = true;
-        else if (rule.type === "ror_crash" && forecast && live.roastT > 130 && forecast.rorAccelPerMin <= rule.value) hit = true;
+        else if (rule.type === "dtr" && metrics.fc_s != null && metrics.dtr >= rule.value) hit = true;
+        else if (rule.type === "ghost_fc") {
+          const gt = getGhostEventTime(ghost, "FC");
+          if (gt != null && live.roastT >= gt) hit = true;
+        } else if (rule.type === "ghost_drop") {
+          const gt = getGhostEventTime(ghost, "DROP");
+          if (gt != null && live.roastT >= gt) hit = true;
+        } else if (rule.type === "ror_crash" && forecast && live.roastT > 130 && forecast.rorAccelPerMin <= rule.value) hit = true;
         else if (rule.type === "lead_ghost" && ghostLeadDiff != null && live.roastT > 110 && Math.abs(ghostLeadDiff) >= rule.value) hit = true;
 
         if (hit) {
           rule.triggered = true;
-          changed = true;
-          playAlarmBeep(rule.type === "ror_crash" || rule.type === "lead_ghost");
+          rule.preTriggered = true;
+          rule.etaSec = 0;
+          uiNeedsRefresh = true;
+          const isUrgent = rule.type === "ror_crash" || rule.type === "lead_ghost" || rule.type === "ghost_drop";
+          dispatchSystemAlert({
+            title: isUrgent ? "🚨 긴급 로스팅 경보" : "🔔 로스팅 포인트 도달",
+            message: rule.msg,
+            kind: isUrgent ? "urgent" : "trigger",
+            sound: isUrgent ? "Sosumi" : "Glass",
+            dedupeKey: rule.type === "auto_de" ? "ev-DE" : `trig-${rule.id}`,
+          });
           showStatusBanner(`🔔 [알람] ${rule.msg}`, "");
           showToast(`🔔 ${rule.msg}`);
         }
       }
-      if (changed) renderAlarmRules();
+
+      if (uiNeedsRefresh) renderAlarmRules();
     }
 
     function renderAlarmRules() {
       const box = document.getElementById("alarmRulesList");
       if (!box) return;
+      const dryTarget = parseFloat(document.getElementById("inputDryTemp")?.value) || 160;
+      const ghost = getSelectedGhost();
       const typeLabel = r => {
+        if (r.type === "auto_de") return `DE 옐로우(${dryTarget}°C)`;
         if (r.type === "bt") return `BT ≥ ${r.value}°C`;
+        if (r.type === "time_s") return `시간 ${fmtMMSS(r.value)}`;
         if (r.type === "dev_s") return `1C +${r.value}s`;
         if (r.type === "dtr") return `DTR ≥ ${r.value}%`;
+        if (r.type === "ghost_fc") {
+          const gt = getGhostEventTime(ghost, "FC");
+          return gt != null ? `고스트 1C(${fmtMMSS(gt)})` : "고스트 1C";
+        }
+        if (r.type === "ghost_drop") {
+          const gt = getGhostEventTime(ghost, "DROP");
+          return gt != null ? `고스트 배출(${fmtMMSS(gt)})` : "고스트 배출";
+        }
         if (r.type === "ror_crash") return `RoR 급락 ≤ ${r.value}`;
         if (r.type === "lead_ghost") return `+60s 편차 ≥ ${r.value}°C`;
         return r.type;
       };
-      box.innerHTML = alarmRules.map(r => `
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border ${r.triggered ? 'border-[var(--warning)]' : 'border-[var(--border)]'} text-xs">
-          <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
-            <input type="checkbox" data-alarm-toggle="${r.id}" ${r.enabled ? "checked" : ""} class="alarm-toggle accent-[var(--primary)] shrink-0" />
-            <span class="font-mono font-semibold shrink-0 text-[var(--muted-foreground)]">${typeLabel(r)}</span>
-            <span class="truncate">${r.msg}</span>
-          </label>
-          <div class="flex items-center gap-1 shrink-0">
-            <span class="px-1.5 py-0.5 rounded text-[11px] ${r.triggered ? 'bg-[var(--warning)] text-[var(--primary-foreground)] font-bold' : 'bg-[var(--secondary)] text-[var(--muted-foreground)]'}">${r.triggered ? "발동" : "대기"}</span>
-            <button data-alarm-del="${r.id}" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
+      const statusBadge = r => {
+        if (r.triggered) {
+          return `<span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--success)] text-[var(--primary-foreground)] font-bold">도달</span>`;
+        }
+        if (r.preTriggered) {
+          const eta = r.etaSec != null && r.etaSec > 0 ? ` (${r.etaSec}s)` : "";
+          return `<span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--warning)] text-[var(--primary-foreground)] font-bold tabular-nums">예고됨${eta}</span>`;
+        }
+        if (live.mode === "recording" && r.enabled && r.etaSec != null && r.etaSec > 0) {
+          const fmt = r.etaSec >= 60 ? fmtMMSS(r.etaSec) : `${r.etaSec}s`;
+          return `<span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--foreground)] font-mono tabular-nums">⏳ ${fmt}</span>`;
+        }
+        return `<span class="px-1.5 py-0.5 rounded text-[11px] bg-[var(--secondary)] text-[var(--muted-foreground)]">대기</span>`;
+      };
+      box.innerHTML = alarmRules.map(r => {
+        const canPre = PRE_ALERT_CAPABLE_TYPES.has(r.type);
+        const preSel = canPre ? `
+          <select data-alarm-pre="${r.id}" class="alarm-pre-sel text-[11px] px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] font-mono" title="선행 예고 시간">
+            <option value="0" ${!r.preSec ? "selected" : ""}>정시</option>
+            <option value="15" ${r.preSec === 15 ? "selected" : ""}>-15s</option>
+            <option value="30" ${r.preSec === 30 ? "selected" : ""}>-30s</option>
+            <option value="45" ${r.preSec === 45 ? "selected" : ""}>-45s</option>
+            <option value="60" ${r.preSec === 60 ? "selected" : ""}>-60s</option>
+          </select>` : "";
+        const borderCls = r.triggered
+          ? "border-[var(--success)]"
+          : r.preTriggered
+            ? "border-[var(--warning)]"
+            : "border-[var(--border)]";
+        return `
+          <div class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border ${borderCls} text-xs">
+            <label class="flex items-center gap-1.5 min-w-0 cursor-pointer flex-1">
+              <input type="checkbox" data-alarm-toggle="${r.id}" ${r.enabled ? "checked" : ""} class="alarm-toggle accent-[var(--primary)] shrink-0" />
+              <span class="font-mono font-semibold shrink-0 text-[var(--primary)]">${typeLabel(r)}</span>
+              <span class="truncate">${r.msg}</span>
+            </label>
+            <div class="flex items-center gap-1 shrink-0">
+              ${preSel}
+              ${statusBadge(r)}
+              <button data-alarm-del="${r.id}" class="alarm-del px-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">×</button>
+            </div>
           </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     function drawRoastChart(canvasId, points, events, ghostPoints, hoverRatio = null, forecast = null) {
@@ -2289,8 +2616,8 @@
         document.getElementById("kpiBTDelta").textContent = ghost ? `고스트 준비됨` : `고스트: 없음`;
       }
 
-      // Evaluate Smart Alarms
-      evaluateAlarms(lastPt, metrics, forecast, ghostLeadDiff);
+      // Evaluate Smart System Alarms (Pre-Alert + Trigger)
+      evaluateAlarms(lastPt, metrics, forecast, ghostLeadDiff, ghost);
 
       document.getElementById("btnChargeDrop").textContent = live.mode === "recording" ? "배출 (Space)" : "투입 / 기록 (Space)";
       drawRoastChart("liveChart", activePts, live.events, ghost ? ghost.points : null, live.hoverX, forecast);
@@ -3301,28 +3628,133 @@
       else if (e.key === "z" || e.key === "Z") document.getElementById("btnUndo5s").click();
     });
 
+    // System Alarm Channel Controls & OS Notification Permission
+    (function initAlarmSystemControls() {
+      const map = [
+        ["chkAlarmOSNotif", "osNotif"],
+        ["chkAlarmTTS", "tts"],
+        ["chkAlarmMacBridge", "macBridge"],
+        ["chkAlarmAutoMark", "autoMark"],
+      ];
+      map.forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.checked = Boolean(alarmSysCfg[key]);
+        el.addEventListener("change", () => {
+          alarmSysCfg[key] = el.checked;
+          saveAlarmSysCfg();
+          if (key === "osNotif" && el.checked && "Notification" in window && Notification.permission === "default") {
+            requestOSNotificationPermission();
+          }
+        });
+      });
+
+      const btnPerm = document.getElementById("btnReqNotifPerm");
+      if (btnPerm) btnPerm.addEventListener("click", requestOSNotificationPermission);
+      updateNotifPermButton();
+
+      const typeSel = document.getElementById("newAlarmType");
+      const valInp = document.getElementById("newAlarmVal");
+      const msgInp = document.getElementById("newAlarmMsg");
+      const syncNewAlarmFields = () => {
+        const t = typeSel.value;
+        if (t === "auto_de") {
+          valInp.value = document.getElementById("inputDryTemp")?.value || "160";
+          valInp.disabled = true;
+          valInp.placeholder = "자동 DE 연동";
+          msgInp.placeholder = "예: 옐로우 진입 — 댐퍼 90 점검";
+        } else if (t === "ghost_fc" || t === "ghost_drop") {
+          valInp.value = "";
+          valInp.disabled = true;
+          valInp.placeholder = "고스트 자동";
+          msgInp.placeholder = t === "ghost_fc" ? "예: 고스트 1차 크랙 시점 도달" : "예: 고스트 배출 시점 도달";
+        } else {
+          valInp.disabled = false;
+          if (t === "bt") { valInp.value = "195"; valInp.placeholder = "°C"; msgInp.placeholder = "예: 195°C 도달 — 가스 1단계 하향"; }
+          else if (t === "time_s") { valInp.value = "300"; valInp.placeholder = "초 (예: 300=5분)"; msgInp.placeholder = "예: 5분 경과 — 컬러 체크"; }
+          else if (t === "dev_s") { valInp.value = "90"; valInp.placeholder = "1C 후 초"; msgInp.placeholder = "예: 디벨롭 1분 30초 — 배출 확인"; }
+          else if (t === "dtr") { valInp.value = "18"; valInp.placeholder = "DTR %"; msgInp.placeholder = "예: DTR 18% 도달 — 배출 준비"; }
+        }
+      };
+      typeSel.addEventListener("change", syncNewAlarmFields);
+      syncNewAlarmFields();
+
+      document.getElementById("inputDryTemp")?.addEventListener("input", () => {
+        if (typeSel.value === "auto_de") valInp.value = document.getElementById("inputDryTemp").value || "160";
+        renderAlarmRules();
+      });
+      document.getElementById("selectGhost")?.addEventListener("change", () => {
+        renderAlarmRules();
+      });
+    })();
+
     document.getElementById("btnTestBeep").addEventListener("click", () => {
-      playAlarmBeep(false);
-      showToast("🔔 알람 사운드 테스트 완료");
+      const testMsg = "30초 후 옐로우 구간 진입 예정입니다. 시스템 알람 연동이 정상 작동 중입니다.";
+      dispatchSystemAlert({
+        title: "🔔 ROAST COCKPIT 시스템 알람 테스트",
+        message: testMsg,
+        kind: "pre",
+        sound: "Ping",
+      });
+      showToast("🔔 차임 · 음성 · OS 알림 · Mac 브릿지 테스트 발송!");
     });
 
     document.getElementById("btnAddAlarm").addEventListener("click", () => {
       const type = document.getElementById("newAlarmType").value;
-      const val = parseFloat(document.getElementById("newAlarmVal").value);
-      const msg = document.getElementById("newAlarmMsg").value.trim() || `${type} ${val} 도달 알림`;
-      if (isNaN(val)) { showToast("알람 기준 값을 입력해 주세요."); return; }
-      alarmRules.push({ id: "al-" + Date.now(), enabled: true, type, value: val, msg, triggered: false });
+      const preSec = parseInt(document.getElementById("newAlarmPreSec").value, 10) || 0;
+      const autoValTypes = new Set(["auto_de", "ghost_fc", "ghost_drop"]);
+      const val = autoValTypes.has(type)
+        ? (type === "auto_de" ? (parseFloat(document.getElementById("inputDryTemp").value) || 160) : 0)
+        : parseFloat(document.getElementById("newAlarmVal").value);
+      if (!autoValTypes.has(type) && isNaN(val)) {
+        showToast("알람 기준 값을 입력해 주세요.");
+        return;
+      }
+      const defaultMsgs = {
+        auto_de: "DE 옐로우 구간 진입 — 댐퍼 점검",
+        bt: `BT ${val}°C 도달`,
+        time_s: `로스팅 ${fmtMMSS(val)} 경과`,
+        dev_s: `1차 크랙 후 ${val}초 경과`,
+        dtr: `목표 DTR ${val}% 도달`,
+        ghost_fc: "고스트 마스터 1차 크랙 시점 도달",
+        ghost_drop: "고스트 마스터 배출 시점 도달",
+      };
+      const msg = document.getElementById("newAlarmMsg").value.trim() || defaultMsgs[type] || "로스팅 포인트 도달";
+      alarmRules.push({
+        id: "al-" + Date.now(),
+        enabled: true,
+        type,
+        value: val,
+        preSec,
+        msg,
+        triggered: false,
+        preTriggered: false,
+        etaSec: null,
+      });
       document.getElementById("newAlarmMsg").value = "";
       saveAlarms();
       renderAlarmRules();
-      showToast("커스텀 알람 추가 완료");
+      showToast(`커스텀 알람 추가 완료${preSec > 0 ? ` (${preSec}초 전 선행 예고)` : ""}`);
     });
 
     document.getElementById("alarmRulesList").addEventListener("change", e => {
       const chk = e.target.closest(".alarm-toggle");
-      if (!chk) return;
-      const r = alarmRules.find(x => x.id === chk.dataset.alarmToggle);
-      if (r) { r.enabled = chk.checked; saveAlarms(); }
+      if (chk) {
+        const r = alarmRules.find(x => x.id === chk.dataset.alarmToggle);
+        if (r) { r.enabled = chk.checked; saveAlarms(); renderAlarmRules(); }
+        return;
+      }
+      const preSel = e.target.closest(".alarm-pre-sel");
+      if (preSel) {
+        const r = alarmRules.find(x => x.id === preSel.dataset.alarmPre);
+        if (r) {
+          r.preSec = parseInt(preSel.value, 10) || 0;
+          r.preTriggered = false;
+          saveAlarms();
+          renderAlarmRules();
+          showToast(r.preSec > 0 ? `선행 예고 → ${r.preSec}초 전 적용` : "선행 예고 해제 (정시 알람만)");
+        }
+      }
     });
 
     document.getElementById("alarmRulesList").addEventListener("click", e => {

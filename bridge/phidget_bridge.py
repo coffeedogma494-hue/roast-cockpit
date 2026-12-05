@@ -29,10 +29,11 @@ import sys
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-BRIDGE_VERSION = "1.0.0"
+BRIDGE_VERSION = "1.1.0"
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 TC_TYPE_NAMES = ("K", "J", "E", "T")
+MACOS_SYSTEM_SOUNDS = ("Glass", "Ping", "Submarine", "Sosumi", "Hero", "Basso", "Blow", "Funk", "Pop", "Purr", "Tink")
 
 
 # ==================== MINIMAL RFC 6455 WEBSOCKET SERVER ====================
@@ -578,6 +579,75 @@ class RoastBridgeServer:
             )
         elif cmd == "mock_action":
             self.backend.handle_mock_action(data)
+        elif cmd == "system_alarm":
+            title = str(data.get("title") or "ROAST COCKPIT")[:80]
+            message = str(data.get("message") or "로스팅 알람")[:220]
+            sound = str(data.get("sound") or "Glass")
+            if sound not in MACOS_SYSTEM_SOUNDS:
+                sound = "Glass"
+            speak = bool(data.get("speak", False))
+            delivered, reason = await self._dispatch_system_alarm(title, message, sound, speak)
+            await client.send_text(
+                json.dumps(
+                    {
+                        "type": "alarm_ack",
+                        "delivered": delivered,
+                        "reason": reason,
+                        "title": title,
+                        "sound": sound,
+                    },
+                    ensure_ascii=False,
+                )
+            )
+
+    async def _dispatch_system_alarm(self, title: str, message: str, sound: str, speak: bool) -> Tuple[bool, str]:
+        """Fire native macOS Notification Center banner + system sound + optional speech (non-blocking)."""
+        print(f"[SystemAlarm] {title} | {message} (sound={sound}, speak={speak})", flush=True)
+        if platform.system() != "Darwin":
+            return False, f"non-macos ({platform.system()})"
+
+        # Use AppleScript argv passing so title/message never touch shell interpolation
+        script = (
+            "on run argv\n"
+            "  set notifMsg to item 1 of argv\n"
+            "  set notifTitle to item 2 of argv\n"
+            "  set notifSound to item 3 of argv\n"
+            "  display notification notifMsg with title notifTitle sound name notifSound\n"
+            "end run"
+        )
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "osascript", "-e", script, message, title, sound,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            asyncio.create_task(proc.wait())
+
+            # Play crisp system .aiff alert tone reliably even when Do Not Disturb banners are quiet
+            sound_path = f"/System/Library/Sounds/{sound}.aiff"
+            try:
+                p_sound = await asyncio.create_subprocess_exec(
+                    "afplay", sound_path,
+                    stdout=asyncio.subprocess.DEVNULL,
+                    stderr=asyncio.subprocess.DEVNULL,
+                )
+                asyncio.create_task(p_sound.wait())
+            except FileNotFoundError:
+                pass
+
+            if speak:
+                try:
+                    p_say = await asyncio.create_subprocess_exec(
+                        "say", message,
+                        stdout=asyncio.subprocess.DEVNULL,
+                        stderr=asyncio.subprocess.DEVNULL,
+                    )
+                    asyncio.create_task(p_say.wait())
+                except FileNotFoundError:
+                    pass
+            return True, "macos-native"
+        except Exception as exc:
+            return False, str(exc)
 
     async def broadcast_loop(self) -> None:
         period = 1.0 / self.hz
