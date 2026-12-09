@@ -89,7 +89,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.1</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
             <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -144,6 +144,10 @@
         <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer">
           <input id="chkAutoDry" type="checkbox" checked="" class="accent-[var(--primary)]">
           <span>자동 DE(<span id="lblDryTemp">160</span>°C)</span>
+        </label>
+        <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer" title="원두 온도(BT)가 기준 온도(기본 200°C) 도달 시 자동 마킹 + 알람">
+          <input id="chkAutoMark200" type="checkbox" checked="" class="accent-[var(--primary)]">
+          <span>자동 <span id="lblMark200Temp">200</span>°C</span>
         </label>
         <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer">
           <input id="chkAutoDrop" type="checkbox" checked="" class="accent-[var(--primary)]">
@@ -211,8 +215,8 @@
             <canvas id="liveChart" data-height="440" style="height: 440px;" class="w-full min-w-[520px] cursor-crosshair"></canvas>
           </div>
 
-          <!-- Live Milestone Snapshot Status Board (상황판: 투입 · TP · DE · 1C · 배출) -->
-          <div id="milestoneBoard" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[11px]"></div>
+          <!-- Live Milestone Snapshot Status Board (상황판: 투입 · TP · DE · 1C · 200°C · 배출) -->
+          <div id="milestoneBoard" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 text-[11px]"></div>
           <div id="extraEventsStrip" class="hidden flex flex-wrap items-center gap-1 text-[10px]"></div>
 
           <!-- Compact 1-Row Live Action Bar directly under the graph -->
@@ -377,7 +381,7 @@
         </div>
 
         <!-- Collapsible Batch Setup Fields -->
-        <div id="batchSetupDrawer" class="hidden pt-2 border-t border-[var(--border)] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2 items-end">
+        <div id="batchSetupDrawer" class="hidden pt-2 border-t border-[var(--border)] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 items-end">
           <label class="space-y-1 col-span-2">
             <span class="text-[11px] text-[var(--muted-foreground)] block">원두명</span>
             <input id="inputBeanName" type="text" value="에티오피아 예가체프 G1" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
@@ -393,6 +397,10 @@
           <label class="space-y-1">
             <span class="text-[11px] text-[var(--muted-foreground)] block">DE 자동 기준 (°C)</span>
             <input id="inputDryTemp" type="number" min="140" max="175" step="1" value="160" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+          </label>
+          <label class="space-y-1">
+            <span class="text-[11px] text-[var(--muted-foreground)] block">체크 자동 마킹 (°C)</span>
+            <input id="inputMark200Temp" type="number" min="175" max="230" step="1" value="200" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
           </label>
           <label class="space-y-1">
             <span class="text-[11px] text-[var(--muted-foreground)] block">고스트 커브</span>
@@ -1469,6 +1477,7 @@
       tp: null,
       autoTpMarked: false,
       autoDryMarked: false,
+      autoMark200Marked: false,
       autoDropPrompted: false,
       hoverX: null,
     };
@@ -1664,6 +1673,16 @@
         }
       }
 
+      // Auto-200°C Checkpoint detection (default 200°C, customizable via #inputMark200Temp)
+      const mark200Target = parseFloat(document.getElementById("inputMark200Temp")?.value) || 200;
+      if (document.getElementById("chkAutoMark200")?.checked && !live.autoMark200Marked && t > 180 && pt.bt >= mark200Target) {
+        if (!live.events.some(e => e.type === "MARK200")) {
+          live.autoMark200Marked = true;
+          addEvent("MARK200", `${mark200Target}°C (자동)`);
+          notifyAutoMarkEvent("MARK200", `BT ${mark200Target}°C 자동 마킹 (${fmtMMSS(t)} · Δ${(pt.ror || 0).toFixed(1)} · 댐퍼 ${live.damperLabel || live.damperPct + "%"})`);
+        }
+      }
+
       // Official Artisan Auto-DROP: BT > 160°C, roastT >= 4min (240s), BTbreak(event='DROP')
       // Works even if 1C was NOT pressed manually, with Artisan peak back-dating!
       if (document.getElementById("chkAutoDrop").checked && t >= 240 && live.points.length >= 6 && pt.bt > 160) {
@@ -1839,6 +1858,7 @@
       live.tp = null;
       live.autoTpMarked = false;
       live.autoDryMarked = false;
+      live.autoMark200Marked = false;
       live.autoDropPrompted = false;
       resetAlarmTriggers();
       live.events = [];
@@ -2238,6 +2258,7 @@
         CHARGE: "🔥 자동 투입(CHARGE) 감지",
         TP: "🔄 터닝포인트(TP) 자동 마킹",
         DE: "🌾 옐로우(DE) 자동 마킹 도달",
+        MARK200: `🎯 ${document.getElementById("inputMark200Temp")?.value || 200}°C 체크포인트 자동 마킹`,
         DROP: "🚨 배출 시점(DROP) 도달 감지",
       };
       dispatchSystemAlert({
@@ -2631,6 +2652,7 @@
           if (ev.type === "DE") return "DE";
           if (ev.type === "FC") return "1C";
           if (ev.type === "FCE") return "1Ce";
+          if (ev.type === "MARK200") return `${parseFloat(ev.label) || 200}°`;
           if (ev.type === "SC") return "2C";
           if (ev.type === "DROP") return "배출";
           if (ev.type === "GAS_OFF") return "가스OFF";
@@ -2642,6 +2664,7 @@
           if (ev.type === "CHARGE" || ev.type === "FC" || ev.type === "FCE") return c.bt;
           if (ev.type === "TP") return c.et;
           if (ev.type === "DE") return c.ror;
+          if (ev.type === "MARK200") return "#9333ea";
           if (ev.type === "DROP") return c.success;
           if (ev.type === "SC" || ev.type === "GAS_OFF") return c.error;
           return c.accent;
@@ -2856,12 +2879,15 @@
       if (!board) return;
 
       const dryTarget = document.getElementById("inputDryTemp")?.value || "160";
+      const mark200Target = document.getElementById("inputMark200Temp")?.value || "200";
+      const mark200On = document.getElementById("chkAutoMark200")?.checked !== false;
       const metrics = calcMetrics(live.points, live.events, live.chargeWeight, 0);
       const defs = [
         { type: "CHARGE", title: "투입", color: "var(--chart-1)", wait: "대기" },
         { type: "TP", title: "터닝 (TP)", color: "var(--chart-2)", wait: "자동감지" },
         { type: "DE", title: "옐로우 (DE)", color: "var(--chart-3)", wait: `목표 ${dryTarget}°` },
         { type: "FC", title: "1차 크랙", color: "var(--chart-1)", wait: "대기" },
+        { type: "MARK200", title: `${mark200Target}°C`, color: "#9333ea", wait: mark200On ? `자동 ${mark200Target}°` : "자동 꺼짐" },
         { type: "DROP", title: "배출", color: "var(--success)", wait: "대기" },
       ];
 
@@ -2904,7 +2930,7 @@
       }).join("");
 
       if (strip) {
-        const coreTypes = new Set(["CHARGE", "TP", "DE", "FC", "DROP"]);
+        const coreTypes = new Set(["CHARGE", "TP", "DE", "FC", "MARK200", "DROP"]);
         const extras = live.events.filter(e => !coreTypes.has(e.type));
         if (!extras.length) {
           strip.classList.add("hidden");
@@ -3830,6 +3856,7 @@
       live.monitorT = 0; live.roastT = 0;
       live.monitorPoints = []; live.points = []; live.events = [];
       live.tp = null; live.hopperDropped = false;
+      live.autoTpMarked = false; live.autoDryMarked = false; live.autoMark200Marked = false; live.autoDropPrompted = false;
       if (sensorCfg.source === "ws") {
         sendBridgeCmd({ cmd: "mock_action", action: "reset" });
         if (bridge.bt != null) {
@@ -3861,6 +3888,16 @@
 
     document.getElementById("inputDryTemp").addEventListener("input", e => {
       document.getElementById("lblDryTemp").textContent = e.target.value || "160";
+      renderMilestoneBoard();
+    });
+
+    document.getElementById("inputMark200Temp").addEventListener("input", e => {
+      document.getElementById("lblMark200Temp").textContent = e.target.value || "200";
+      renderMilestoneBoard();
+    });
+
+    document.getElementById("chkAutoMark200").addEventListener("change", () => {
+      renderMilestoneBoard();
     });
 
     document.getElementById("selectRorSpan").addEventListener("change", () => {
