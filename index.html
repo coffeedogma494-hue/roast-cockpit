@@ -89,7 +89,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.3.1</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.3.2</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
             <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -270,16 +270,40 @@
         </div>
       </div>
 
-      <!-- Compact Gas & Damper Quick Strip (Single Slim Row) -->
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <span class="font-semibold text-[var(--muted-foreground)] mr-0.5">가스 <span id="currentGasLabel" class="font-mono text-[var(--foreground)] tabular-nums">85%</span></span>
-          <div id="gasPresetGrid" class="flex items-center gap-1 flex-wrap"></div>
+      <!-- Compact Gas / Damper (Preset + Manual) & Custom Event Bar -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-semibold text-[var(--muted-foreground)]">가스 <span id="currentGasLabel" class="font-mono text-[var(--foreground)] tabular-nums">85%</span></span>
+            <div id="gasPresetGrid" class="flex items-center gap-1 flex-wrap"></div>
+            <div class="inline-flex items-center gap-1 ml-0.5">
+              <input id="inputManualGas" type="text" inputmode="decimal" placeholder="수동(예:13.5)" class="w-24 text-[11px] font-mono px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] tabular-nums" title="오즈터크 가스 눈금 또는 % 수동 입력 후 Enter">
+              <button id="btnManualGas" type="button" class="text-[11px] font-semibold px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)]">적용</button>
+            </div>
+          </div>
+          <div class="h-4 w-px bg-[var(--border)] hidden xl:block"></div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-semibold text-[var(--muted-foreground)]">댐퍼 <span id="currentDamperLabel" class="font-mono text-[var(--foreground)] tabular-nums">65%</span></span>
+            <div id="damperPresetGrid" class="flex items-center gap-1 flex-wrap"></div>
+            <div class="inline-flex items-center gap-1 ml-0.5">
+              <input id="inputManualDamper" type="text" inputmode="decimal" placeholder="수동(예:60)" class="w-20 text-[11px] font-mono px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] tabular-nums" title="댐퍼 개도 수동 입력 후 Enter">
+              <button id="btnManualDamper" type="button" class="text-[11px] font-semibold px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)]">적용</button>
+            </div>
+          </div>
         </div>
-        <div class="h-4 w-px bg-[var(--border)] hidden md:block"></div>
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <span class="font-semibold text-[var(--muted-foreground)] mr-0.5">댐퍼 <span id="currentDamperLabel" class="font-mono text-[var(--foreground)] tabular-nums">65%</span></span>
-          <div id="damperPresetGrid" class="flex items-center gap-1 flex-wrap"></div>
+
+        <!-- Custom Event / Memo Quick Input -->
+        <div class="pt-1.5 border-t border-[var(--border)] flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] font-semibold text-[var(--muted-foreground)] shrink-0">기타 이벤트</span>
+          <select id="selectCustomEvType" class="text-[11px] px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] font-semibold">
+            <option value="NOTE">메모</option>
+            <option value="FCE">1C 끝 (FCe)</option>
+            <option value="DRUM">드럼 RPM</option>
+            <option value="AIR">배기/풍량</option>
+            <option value="COLOR">트라이어/색도</option>
+          </select>
+          <input id="inputCustomEvent" type="text" placeholder="현장 이벤트 자유 입력 (예: 트라이어 향미 올라옴, 1C 종료, RPM 55) — Enter로 즉시 기록" class="flex-1 min-w-[200px] text-xs px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
+          <button id="btnAddCustomEvent" type="button" class="text-[11px] font-bold px-3 py-1 rounded-md bg-[var(--secondary)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] border border-[var(--border)] transition">+ 이벤트 기록</button>
         </div>
       </div>
 
@@ -2496,12 +2520,26 @@
       plotLine(points, p => yRoR(p.ror), c.ror, 1.8);
       plotLine(points, p => yTemp(p.bt), c.bt, 2.6);
 
-      // Events
+      // Events (Milestones & Custom Events on top; GAS/DAMPER subtle ticks on bottom)
       if (!isMonitor) {
         (events || []).forEach(ev => {
-          if (ev.type === "GAS" || ev.type === "DAMPER") return;
           const x = xOf(ev.t);
           ctx.save();
+          if (ev.type === "GAS" || ev.type === "DAMPER") {
+            const isGas = ev.type === "GAS";
+            const shortTxt = (ev.label || "").replace(/^가스\s*/, "G:").replace(/^댐퍼\s*/, "D:").slice(0, 9);
+            ctx.strokeStyle = isGas ? c.ror : c.et;
+            ctx.globalAlpha = 0.55;
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(x, H - pad.bottom - 14); ctx.lineTo(x, H - pad.bottom); ctx.stroke();
+            ctx.globalAlpha = 0.9;
+            ctx.fillStyle = isGas ? c.ror : c.et;
+            ctx.font = "600 10px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(shortTxt, x, H - pad.bottom - (isGas ? 16 : 27));
+            ctx.restore();
+            return;
+          }
           ctx.strokeStyle = c.accent;
           ctx.setLineDash([2, 3]);
           ctx.lineWidth = 1;
@@ -2509,7 +2547,8 @@
           ctx.fillStyle = c.fg;
           ctx.font = "bold 11px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(ev.label, x, pad.top - 6);
+          const lbl = (ev.label || ev.type).length > 12 ? (ev.label || ev.type).slice(0, 11) + "…" : (ev.label || ev.type);
+          ctx.fillText(lbl, x, pad.top - 6);
           ctx.restore();
         });
       }
@@ -3534,6 +3573,92 @@
       renderPresets();
       if (live.mode === "recording") addEvent("DAMPER", `댐퍼 ${btn.dataset.label}`);
       else renderLiveUI();
+    });
+
+    // Manual Gas / Damper / Free-Text Custom Event Inputs
+    function submitManualGas() {
+      const inp = document.getElementById("inputManualGas");
+      const raw = (inp.value || "").trim();
+      if (!raw) return;
+      const num = parseFloat(raw);
+      let label = `가스 ${raw}`;
+      if (!isNaN(num) && num >= 0) {
+        if (num <= 25 && !raw.includes("%")) {
+          // Ozturk pressure gauge reading (e.g. 13.5, 11, 8)
+          live.gasPct = Math.max(0, Math.min(100, Math.round((num / 18) * 100)));
+          label = `가스 ${raw}`;
+        } else {
+          live.gasPct = Math.max(0, Math.min(100, Math.round(num)));
+          label = `가스 ${live.gasPct}%`;
+        }
+        if (sensorCfg.source === "ws") sendBridgeCmd({ cmd: "mock_action", gasPct: live.gasPct });
+      }
+      renderPresets();
+      if (live.mode === "recording") {
+        addEvent("GAS", label);
+      } else {
+        renderLiveUI();
+        showToast(`${label} 설정됨 (기록 시작 시 반영)`);
+      }
+      inp.value = "";
+      inp.blur();
+    }
+
+    function submitManualDamper() {
+      const inp = document.getElementById("inputManualDamper");
+      const raw = (inp.value || "").trim();
+      if (!raw) return;
+      const num = parseFloat(raw);
+      let label = `댐퍼 ${raw}`;
+      if (!isNaN(num) && num >= 0) {
+        live.damperPct = Math.max(0, Math.min(100, Math.round(num)));
+        label = `댐퍼 ${raw}${raw.includes("%") || raw.includes("댐") ? "" : "댐"}`;
+        if (sensorCfg.source === "ws") sendBridgeCmd({ cmd: "mock_action", damperPct: live.damperPct });
+      }
+      renderPresets();
+      if (live.mode === "recording") {
+        addEvent("DAMPER", label);
+      } else {
+        renderLiveUI();
+        showToast(`${label} 설정됨 (기록 시작 시 반영)`);
+      }
+      inp.value = "";
+      inp.blur();
+    }
+
+    function submitCustomEvent() {
+      const typeSel = document.getElementById("selectCustomEvType");
+      const inp = document.getElementById("inputCustomEvent");
+      const type = typeSel.value || "NOTE";
+      const raw = (inp.value || "").trim();
+      const defaultLabels = {
+        FCE: "1차 크랙 종료 (FCe)",
+        DRUM: "드럼 RPM 조정",
+        AIR: "배기/풍량 조정",
+        COLOR: "트라이어 색도 확인",
+      };
+      const label = raw || defaultLabels[type];
+      if (!label) {
+        showToast("기록할 이벤트 내용을 입력해 주세요.");
+        inp.focus();
+        return;
+      }
+      addEvent(type, label);
+      inp.value = "";
+      inp.blur();
+    }
+
+    document.getElementById("btnManualGas").addEventListener("click", submitManualGas);
+    document.getElementById("inputManualGas").addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); submitManualGas(); }
+    });
+    document.getElementById("btnManualDamper").addEventListener("click", submitManualDamper);
+    document.getElementById("inputManualDamper").addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); submitManualDamper(); }
+    });
+    document.getElementById("btnAddCustomEvent").addEventListener("click", submitCustomEvent);
+    document.getElementById("inputCustomEvent").addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); submitCustomEvent(); }
     });
 
     document.getElementById("eventTimelineList").addEventListener("click", e => {
