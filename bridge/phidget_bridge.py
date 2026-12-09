@@ -223,8 +223,8 @@ class MockPhidget1048Backend(BaseSensorBackend):
         self.connected = True
         self.ambient = 24.6
         self._last_t = time.monotonic()
-        self._update_channel(0, self.et)
-        self._update_channel(1, self.bt)
+        self._update_channel(0, self.bt)
+        self._update_channel(1, self.et)
 
     def stop(self) -> None:
         self.connected = False
@@ -281,9 +281,9 @@ class MockPhidget1048Backend(BaseSensorBackend):
             et_target = self.bt + 22.0 + self.gas_pct * 0.28 - self.damper_pct * 0.12
             self.et += (et_target - self.et) * 0.08 * dt
 
-        # Artisan USB 1048 Databridge 2xTC default: CH0=ET, CH1=BT
-        self._update_channel(0, self.et + random.gauss(0, 0.08))
-        self._update_channel(1, self.bt + random.gauss(0, 0.05))
+        # Ozturk 5kg Phidget 1048 2xTC wiring: CH0=BT (원두), CH1=ET (배기)
+        self._update_channel(0, self.bt + random.gauss(0, 0.05))
+        self._update_channel(1, self.et + random.gauss(0, 0.08))
         self.ambient = 24.6 + random.gauss(0, 0.02)
 
     def snapshot(self) -> Dict[str, Any]:

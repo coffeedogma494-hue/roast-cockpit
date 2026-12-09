@@ -1,4 +1,4 @@
-const CACHE_NAME = "roast-cockpit-v2.2.1-cache-4";
+const CACHE_NAME = "roast-cockpit-v2.2.2-cache-5";
 const APP_SHELL = [
   "./",
   "./index.html",

@@ -89,7 +89,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base font-bold tracking-tight">ROAST COCKPIT</h1>
-            <span id="appVersionBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.2.1</span>
+            <span id="appVersionBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.2.2</span>
             <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
               <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
               <span id="modeText">대기 (OFF)</span>
@@ -208,8 +208,8 @@
           <label class="space-y-1">
             <span class="text-[11px] text-[var(--muted-foreground)] block">BT 채널</span>
             <select id="selectBtChannel" class="text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono">
-              <option value="0">CH0</option>
-              <option value="1" selected="">CH1</option>
+              <option value="0" selected="">CH0</option>
+              <option value="1">CH1</option>
               <option value="2">CH2</option>
               <option value="3">CH3</option>
             </select>
@@ -217,8 +217,8 @@
           <label class="space-y-1">
             <span class="text-[11px] text-[var(--muted-foreground)] block">ET 채널</span>
             <select id="selectEtChannel" class="text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono">
-              <option value="0" selected="">CH0</option>
-              <option value="1">CH1</option>
+              <option value="0">CH0</option>
+              <option value="1" selected="">CH1</option>
               <option value="2">CH2</option>
               <option value="3">CH3</option>
             </select>
@@ -1237,13 +1237,14 @@
     function saveStore() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {} }
 
     // ==================== PHIDGET 1048 WEBSOCKET SENSOR BRIDGE ====================
-    const SENSOR_CFG_KEY = "roast_cockpit_sensor_cfg_v1";
+    const SENSOR_CFG_KEY = "roast_cockpit_sensor_cfg_v2";
+    const SENSOR_CFG_LEGACY_KEY = "roast_cockpit_sensor_cfg_v1";
     function loadSensorCfg() {
       const defaults = {
         source: "sim", // "sim" | "ws"
         url: "ws://127.0.0.1:8765",
-        btCh: "1",     // Artisan USB 1048 Databridge 2xTC default: CH0=ET, CH1=BT
-        etCh: "0",
+        btCh: "0",     // Ozturk 5kg Phidget 1048 wiring: CH0=BT (원두), CH1=ET (배기)
+        etCh: "1",
         tcType: "K",
         btOffset: 0.0,
         etOffset: 0.0,
@@ -1251,6 +1252,18 @@
       try {
         const raw = localStorage.getItem(SENSOR_CFG_KEY);
         if (raw) return { ...defaults, ...JSON.parse(raw) };
+        const legacy = localStorage.getItem(SENSOR_CFG_LEGACY_KEY);
+        if (legacy) {
+          const prev = JSON.parse(legacy);
+          return {
+            ...defaults,
+            source: prev.source || defaults.source,
+            url: prev.url || defaults.url,
+            tcType: prev.tcType || defaults.tcType,
+            btOffset: typeof prev.btOffset === "number" ? prev.btOffset : defaults.btOffset,
+            etOffset: typeof prev.etOffset === "number" ? prev.etOffset : defaults.etOffset,
+          };
+        }
       } catch (_) {}
       return defaults;
     }
