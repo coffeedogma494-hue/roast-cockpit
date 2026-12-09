@@ -89,7 +89,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.2</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.3</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
             <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -1597,14 +1597,74 @@
       return 0;
     }
 
-    function refineBreakPeakIndex(pts, approxIdx) {
-      const lo = Math.max(0, approxIdx - 1);
-      const hi = Math.min(pts.length - 2, approxIdx + 1);
-      let best = Math.max(0, Math.min(pts.length - 2, approxIdx));
-      for (let k = lo; k <= hi; k++) {
-        if (pts[k].bt >= pts[best].bt) best = k;
+    // Broken-stick (2-piece continuous hinge regression) inflection-knee finder:
+    // Locates the exact first timestamp k* where BT transitions from pre-event trend
+    // into a sharp drop (direction="down") or sudden bare-probe spike (direction="up").
+    function findInflectionIndex(pts, searchLo, searchHi, direction = "down", fallbackIdx = null) {
+      const lo = Math.max(0, searchLo);
+      const hi = Math.min(pts.length - 1, searchHi);
+      if (hi - lo < 5) {
+        return fallbackIdx != null
+          ? Math.max(0, Math.min(pts.length - 2, fallbackIdx))
+          : Math.max(0, Math.min(pts.length - 2, hi - 2));
       }
-      return best;
+
+      let bestK = -1;
+      let bestErr = Infinity;
+
+      for (let k = lo + 2; k <= hi - 2; k++) {
+        const tk = pts[k].t;
+        const yk = pts[k].bt;
+
+        let numL = 0, denL = 0;
+        for (let i = lo; i < k; i++) {
+          const dt = pts[i].t - tk;
+          numL += dt * (pts[i].bt - yk);
+          denL += dt * dt;
+        }
+        const mPre = denL > 0 ? numL / denL : 0;
+
+        let numR = 0, denR = 0;
+        for (let i = k + 1; i <= hi; i++) {
+          const dt = pts[i].t - tk;
+          numR += dt * (pts[i].bt - yk);
+          denR += dt * dt;
+        }
+        const mPost = denR > 0 ? numR / denR : 0;
+
+        if (direction === "down") {
+          if (!(mPost < -0.06 && (mPre - mPost) > 0.08)) continue;
+        } else {
+          if (!(mPost > 0.30 && (mPost - mPre) > 0.25)) continue;
+        }
+
+        let ssr = 0;
+        for (let i = lo; i < k; i++) {
+          const e = pts[i].bt - (yk + mPre * (pts[i].t - tk));
+          ssr += e * e;
+        }
+        for (let i = k + 1; i <= hi; i++) {
+          const e = pts[i].bt - (yk + mPost * (pts[i].t - tk));
+          ssr += e * e;
+        }
+
+        if (ssr < bestErr) {
+          bestErr = ssr;
+          bestK = k;
+        }
+      }
+
+      if (bestK >= 0) return bestK;
+      if (fallbackIdx != null) return Math.max(0, Math.min(pts.length - 2, fallbackIdx));
+      let fb = lo;
+      for (let k = lo + 1; k < hi; k++) {
+        if (direction === "down" ? pts[k].bt >= pts[fb].bt : pts[k].bt <= pts[fb].bt) fb = k;
+      }
+      return fb;
+    }
+
+    function refineBreakPeakIndex(pts, approxIdx) {
+      return findInflectionIndex(pts, Math.max(0, approxIdx - 14), pts.length - 1, "down", approxIdx);
     }
 
     // 4-Layer Hybrid Auto-DROP Detector tuned for Ozturk 5kg cast-iron drum:
@@ -1612,6 +1672,7 @@
     // 2) Rolling 45s Peak-Rollover drop for slow cast-iron S-curve drops that BTbreak misses
     // 3) Open-door ET plunge + BT fall for hot-drum slow-cooling BT probes
     // 4) Bare-probe hot-air upward spike (+4.5°C in 6s at BT >= 185°C) when beans exit & hot drum air hits bare TC
+    // All 4 layers back-date to the exact first inflection knee via findInflectionIndex().
     function detectAutoDrop(pts, sensitive = false) {
       if (!pts || pts.length < 6) return null;
       const lastIdx = pts.length - 1;
@@ -1623,8 +1684,8 @@
         const temps = pts.map(p => p.bt);
         const b = artisanBTbreak(temps, "DROP", sensitive);
         if (b > 0) {
-          const peakIdx = refineBreakPeakIndex(pts, lastIdx - b);
-          if (pts[peakIdx].bt > 160) return { peakIdx, reason: "Artisan BTbreak" };
+          const onsetIdx = findInflectionIndex(pts, Math.max(0, lastIdx - 14), lastIdx, "down", lastIdx - b);
+          if (pts[onsetIdx].bt > 160) return { peakIdx: onsetIdx, reason: "Artisan BTbreak" };
         }
       }
 
@@ -1646,7 +1707,9 @@
       const minDrop = sensitive ? 1.5 : 2.2;
       const minRecentDrop = sensitive ? -0.5 : -0.8;
       if (peakPt.bt > 160 && secsSincePeak >= 3 && dropFromPeak >= minDrop && recent5sDelta <= minRecentDrop && cur.bt < prev1.bt) {
-        return { peakIdx, reason: `피크 대비 -${dropFromPeak.toFixed(1)}°C 하강` };
+        const winLo = Math.max(0, Math.max(lastIdx - 22, Math.min(peakIdx - 6, lastIdx - 14)));
+        const onsetIdx = findInflectionIndex(pts, winLo, lastIdx, "down", peakIdx);
+        return { peakIdx: onsetIdx, reason: `피크 대비 -${dropFromPeak.toFixed(1)}°C 하강` };
       }
 
       // Layer 3: Open-Door ET Plunge + BT Fall
@@ -1657,7 +1720,8 @@
       }
       const etDrop = etPeak - cur.et;
       if (peakPt.bt > 175 && secsSincePeak >= 3 && etDrop >= 12.0 && dropFromPeak >= 0.7 && cur.bt <= prev3.bt - 0.3 && cur.bt < prev1.bt) {
-        return { peakIdx, reason: `배출 문열림 감지 (BT -${dropFromPeak.toFixed(1)}°C / ET -${etDrop.toFixed(1)}°C)` };
+        const onsetIdx = findInflectionIndex(pts, Math.max(0, lastIdx - 14), lastIdx, "down", peakIdx);
+        return { peakIdx: onsetIdx, reason: `배출 문열림 감지 (BT -${dropFromPeak.toFixed(1)}°C / ET -${etDrop.toFixed(1)}°C)` };
       }
 
       // Layer 4: Hot-Drum Bare-Probe Sudden Upward Spike (beans exited -> bare TC exposed to hot air)
@@ -1669,7 +1733,8 @@
         const jump6s = cur.bt - basePt.bt;
         const minJump = sensitive ? 3.5 : 4.5;
         if (basePt.bt >= 185 && priorSlope < 0.30 && jump6s >= minJump && cur.bt > prev1.bt) {
-          return { peakIdx: baseIdx, reason: `빈 드럼 열기 급등 감지 (+${jump6s.toFixed(1)}°C/6s)` };
+          const onsetIdx = findInflectionIndex(pts, Math.max(0, lastIdx - 14), lastIdx, "up", baseIdx);
+          return { peakIdx: onsetIdx, reason: `빈 드럼 열기 급등 감지 (+${jump6s.toFixed(1)}°C/6s)` };
         }
       }
 
@@ -1692,16 +1757,19 @@
       computeRoRSeries(live.monitorPoints, getRorSpan());
 
       // Official Artisan Auto-CHARGE: BT > 77°C, >= 6 samples settled, BTbreak(event='CHARGE')
+      // Back-dates to exact inflection knee via findInflectionIndex()
       const pts = live.monitorPoints;
       if (document.getElementById("chkAutoCharge").checked && live.monitorStableCount >= 6 && pts.length >= 6 && pt.bt > 77) {
         const temps = pts.map(p => p.bt);
         const b = artisanBTbreak(temps, "CHARGE", isArtisanSensitiveMode());
         if (b > 0) {
-          const peakIdx = refineBreakPeakIndex(pts, pts.length - 1 - b);
-          const peakPt = pts[peakIdx];
-          const backfill = pts.slice(peakIdx);
-          enterRecordingMode(true, `Artisan 자동 투입 감지 (투입 ${peakPt.bt.toFixed(1)}°C)`, backfill);
-          notifyAutoMarkEvent("CHARGE", `자동 투입 감지 (투입온도 ${peakPt.bt.toFixed(1)}°C) — 기록 시작됨`);
+          const lastIdx = pts.length - 1;
+          const onsetIdx = findInflectionIndex(pts, Math.max(0, lastIdx - 14), lastIdx, "down", lastIdx - b);
+          const peakPt = pts[onsetIdx];
+          const backSec = Math.round(pt.t - peakPt.t);
+          const backfill = pts.slice(onsetIdx);
+          enterRecordingMode(true, `자동 투입 감지 (투입 ${peakPt.bt.toFixed(1)}°C · -${backSec}s 역산)`, backfill);
+          notifyAutoMarkEvent("CHARGE", `자동 투입 감지 (투입온도 ${peakPt.bt.toFixed(1)}°C · -${backSec}s 변곡점 역산) — 기록 시작됨`);
         }
       }
     }
@@ -1759,14 +1827,16 @@
         const dropHit = detectAutoDrop(pts, isArtisanSensitiveMode());
         if (dropHit) {
           const peakPt = pts[dropHit.peakIdx];
+          const backSec = Math.max(0, Math.round(pt.t - peakPt.t));
           const trimmedTail = pts.slice(dropHit.peakIdx + 1);
           live.points = pts.slice(0, dropHit.peakIdx + 1);
           live.roastT = peakPt.t;
           live.bt = peakPt.bt;
           live.et = peakPt.et;
           computeRoRSeries(live.points, getRorSpan());
-          triggerDrop({ isAuto: true, peakPt, trimmedTail, reason: dropHit.reason });
-          notifyAutoMarkEvent("DROP", `배출(DROP) 자동 감지 (${dropHit.reason} · 피크 ${peakPt.bt.toFixed(1)}°C / ${fmtMMSS(peakPt.t)})`, true);
+          const reasonTxt = `${dropHit.reason} · -${backSec}s 역산`;
+          triggerDrop({ isAuto: true, peakPt, trimmedTail, reason: reasonTxt });
+          notifyAutoMarkEvent("DROP", `배출(DROP) 자동 감지 (${reasonTxt} · ${peakPt.bt.toFixed(1)}°C / ${fmtMMSS(peakPt.t)})`, true);
           return;
         }
       }
