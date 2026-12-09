@@ -89,7 +89,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base font-bold tracking-tight">ROAST COCKPIT</h1>
-            <span id="appVersionBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.2</span>
+            <span id="appVersionBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.2.1</span>
             <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
               <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
               <span id="modeText">대기 (OFF)</span>
@@ -1472,6 +1472,7 @@
       chargeWeight: 1000,
       hopperDropped: false, // physical bean drop flag for auto-charge detection
       monitorPoints: [],    // pre-charge live telemetry
+      monitorStableCount: 0, // consecutive valid samples in monitor mode (prevents connect/swap false charge)
       points: [],           // recording telemetry (t >= 0)
       events: [],
       tp: null,
@@ -1492,9 +1493,15 @@
       return Number(document.getElementById("selectRorSpan").value) || 30;
     }
 
+    function getAutoChargeArmTemp() {
+      const target = parseFloat(document.getElementById("inputChargeTemp")?.value) || live.chargeTemp || 158;
+      return Math.max(115, Math.round(target - 35));
+    }
+
     // Unified post-sample ingestion shared by Simulator AND Phidget 1048 WS
     function ingestMonitorSample(btVal, etVal, dt) {
       live.monitorT += dt;
+      live.monitorStableCount = (live.monitorStableCount || 0) + 1;
       live.bt = btVal;
       live.et = etVal;
       const pt = { t: +live.monitorT.toFixed(1), bt: +btVal.toFixed(2), et: +etVal.toFixed(2), ror: 0, etRor: 0 };
@@ -1502,12 +1509,22 @@
       if (live.monitorPoints.length > 240) live.monitorPoints.shift();
       computeRoRSeries(live.monitorPoints, getRorSpan());
 
-      // Artisan Auto-CHARGE Detection: rapid BT drop >= 3.5°C within last 3 seconds
-      if (document.getElementById("chkAutoCharge").checked && live.monitorPoints.length >= 4) {
-        const pNow = live.monitorPoints[live.monitorPoints.length - 1];
-        const pPrev = live.monitorPoints[live.monitorPoints.length - 4];
-        if (pPrev.bt - pNow.bt >= 3.5) {
-          enterRecordingMode(true, "자동 투입 감지 (BT 급강하)");
+      // Hardened Auto-CHARGE Detection (Ozturk 5kg real-hardware safe):
+      // 1) At least 6 valid samples settled after ON / channel swap (prevents connect-jump false trigger)
+      // 2) Drum preheated above arm threshold (max(115°C, chargeTemp - 35°C))
+      // 3) Sustained drop: >= 5.0°C drop over 4 seconds AND 3 consecutive falling samples
+      const armTemp = getAutoChargeArmTemp();
+      const pts = live.monitorPoints;
+      if (document.getElementById("chkAutoCharge").checked && live.monitorStableCount >= 6 && pts.length >= 5) {
+        const pNow = pts[pts.length - 1];
+        const p1 = pts[pts.length - 2];
+        const p2 = pts[pts.length - 3];
+        const p3 = pts[pts.length - 4];
+        const pPrev = pts[pts.length - 5];
+        const isSustainedDrop = pNow.bt < p1.bt && p1.bt < p2.bt && p2.bt < p3.bt;
+        const dropAmt = pPrev.bt - pNow.bt;
+        if (pPrev.bt >= armTemp && isSustainedDrop && dropAmt >= 5.0) {
+          enterRecordingMode(true, `자동 투입 감지 (${pPrev.bt.toFixed(1)}→${pNow.bt.toFixed(1)}°C 급강하)`);
           notifyAutoMarkEvent("CHARGE", `자동 투입 감지 (BT ${pNow.bt.toFixed(1)}°C) — 기록 시작됨`);
         }
       }
@@ -1651,23 +1668,31 @@
         connectBridge();
       }
       if (live.mode === "off" || live.mode === "dropped") {
-        if (isWS && bridge.bt != null) {
-          live.bt = bridge.bt;
-          live.et = bridge.et != null ? bridge.et : bridge.bt;
+        live.monitorT = 0;
+        live.monitorStableCount = 0;
+        if (isWS) {
+          if (bridge.bt != null) {
+            live.bt = bridge.bt;
+            live.et = bridge.et != null ? bridge.et : bridge.bt;
+            live.monitorPoints = [{ t: 0, bt: +live.bt.toFixed(2), et: +live.et.toFixed(2), ror: 0, etRor: 0 }];
+          } else {
+            // Do NOT seed fake 155°C placeholder before real Phidget reading arrives
+            live.monitorPoints = [];
+          }
         } else {
           live.bt = live.chargeTemp - 3;
           live.et = live.chargeTemp + 29;
+          live.monitorPoints = [{ t: 0, bt: +live.bt.toFixed(2), et: +live.et.toFixed(2), ror: 0, etRor: 0 }];
         }
-        live.monitorT = 0;
-        live.monitorPoints = [{ t: 0, bt: +live.bt.toFixed(2), et: +live.et.toFixed(2), ror: 0, etRor: 0 }];
       }
       live.hopperDropped = false;
       live.mode = "monitor";
       document.getElementById("finishPanel").classList.add("hidden");
+      const armTemp = getAutoChargeArmTemp();
       showStatusBanner(
         isWS
-          ? `Phidget 1048 실시간 수집 모드(ON) 가동 중 — 생두 투입 시 자동 감지되거나 [⏺ 기록 시작]을 누르세요.`
-          : `데이터 수집 모드(ON) 가동 중 — 실시간 예열 온도 수집 중입니다. [호퍼 생두 투하]로 자동 투입 감지를 테스트하거나 [⏺ 기록 시작]을 누르세요.`,
+          ? `Phidget 1048 실시간 수집(ON) — 자동 투입 기준: BT ≥ ${armTemp}°C 예열 후 4초간 5°C 이상 연속 급강하 시 자동 기록 (수동 시작: ⏺ 기록 시작 / Space)`
+          : `데이터 수집(ON) — 자동 투입 기준: BT ≥ ${armTemp}°C 이후 4초간 5°C 이상 연속 급강하 ([호퍼 생두 투하]로 테스트 가능)`,
         ""
       );
       renderLiveUI(); // Immediate 0ms visual feedback!
@@ -3862,12 +3887,14 @@
       btChEl.addEventListener("change", () => {
         sensorCfg.btCh = btChEl.value;
         saveSensorCfg();
+        live.monitorStableCount = 0;
         renderBridgeUI();
         showToast(`BT 채널 → CH${sensorCfg.btCh}`);
       });
       etChEl.addEventListener("change", () => {
         sensorCfg.etCh = etChEl.value;
         saveSensorCfg();
+        live.monitorStableCount = 0;
         renderBridgeUI();
         showToast(`ET 채널 → CH${sensorCfg.etCh}`);
       });
@@ -3878,6 +3905,7 @@
         btChEl.value = String(sensorCfg.btCh);
         etChEl.value = String(sensorCfg.etCh);
         saveSensorCfg();
+        live.monitorStableCount = 0;
         if (bridge.lastMsg) {
           const { bt, et } = extractBridgeBTET(bridge.lastMsg);
           if (bt != null) { bridge.bt = bt; if (live.mode === "off") live.bt = bt; }
