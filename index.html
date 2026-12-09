@@ -89,7 +89,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.3.2</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.4</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
             <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -148,6 +148,13 @@
         <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer">
           <input id="chkAutoDrop" type="checkbox" checked="" class="accent-[var(--primary)]">
           <span>자동 배출</span>
+        </label>
+        <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)]" title="Artisan 공식 BTbreak 감지 민감도 (표준: 일반, 민감: 미세한 급강하도 포착)">
+          <span class="text-[var(--muted-foreground)]">감지</span>
+          <select id="selectAutoDetectMode" class="bg-transparent font-semibold focus:outline-none">
+            <option value="standard" selected="">Artisan 표준</option>
+            <option value="sensitive">Artisan 민감</option>
+          </select>
         </label>
         <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer">
           <input id="chkPathIntegral" type="checkbox" checked="" class="accent-[var(--primary)]">
@@ -1471,9 +1478,75 @@
       return Number(document.getElementById("selectRorSpan").value) || 30;
     }
 
+    // ==================== OFFICIAL ARTISAN BTbreak() AUTO-CHARGE & AUTO-DROP ====================
+    // Ported directly from artisan-roaster-scope/artisan (canvas.py L557-575 & main.py L24369-24425)
+    // 1.0s sampling interval corresponds to Artisan sampleMode = 0 (delay >= 1000ms)
+    const ARTISAN_BTBREAK_PARAMS = {
+      d_charge: [-0.67, 0.00],       // [0: Standard, 1: Sensitive]
+      d_drop: [-0.34, 0.00],         // [0: Standard, 1: Sensitive]
+      offset_charge: [0.5, 0.5],     // [0: Standard, 1: Sensitive]
+      offset_drop: [0.2, 0.2],       // [0: Standard, 1: Sensitive]
+      dpre_dpost_diff: [0.78, 20.0], // [0: Standard, 1: Sensitive]
+      tight: 3,                      // 1s stride back-date offset (i - 3)
+      loose: 5,                      // 2s stride back-date offset (i - 5)
+      f: 2.5,
+      maxdpre: 6.4,
+      f_dtwice: 1.5,
+    };
+
+    function isArtisanSensitiveMode() {
+      return document.getElementById("selectAutoDetectMode")?.value === "sensitive";
+    }
+
+    function artisanCheckTop(d, offset, dpre_dpost_diff, p0, p1, p2, p3, p4, p5, twice = false) {
+      const d1 = p0 - p1;
+      const d2 = p1 - p2;
+      const d3 = p4 - p3;
+      const d4 = p5 - p4;
+      const dpre = (d1 + d2) / 2.0;
+      const dpost = (d3 + d4) / 2.0;
+      const dEff = twice ? d * ARTISAN_BTBREAK_PARAMS.f_dtwice : d;
+      return (
+        d3 < dEff &&
+        d4 < dEff &&
+        (
+          Math.abs(dpost) > Math.min(ARTISAN_BTBREAK_PARAMS.maxdpre, offset + ARTISAN_BTBREAK_PARAMS.f * Math.abs(dpre)) ||
+          (dpost < 0 && dpre < 0 && (-dpre - dpost) > dpre_dpost_diff)
+        )
+      );
+    }
+
+    // Returns back-date offset b > 0 (3 for tight 1s stride, 5 for loose 2s stride) or 0 if no break
+    function artisanBTbreak(temps, event, sensitive = false) {
+      const i = temps.length - 1;
+      if (i < 5) return 0;
+      const mode = sensitive ? 1 : 0;
+      const isDrop = event === "DROP";
+      const d = isDrop ? ARTISAN_BTBREAK_PARAMS.d_drop[mode] : ARTISAN_BTBREAK_PARAMS.d_charge[mode];
+      const offset = isDrop ? ARTISAN_BTBREAK_PARAMS.offset_drop[mode] : ARTISAN_BTBREAK_PARAMS.offset_charge[mode];
+      const dpre_dpost_diff = ARTISAN_BTBREAK_PARAMS.dpre_dpost_diff[mode];
+
+      if (artisanCheckTop(d, offset, dpre_dpost_diff, temps[i - 5], temps[i - 4], temps[i - 3], temps[i - 2], temps[i - 1], temps[i], false)) {
+        return ARTISAN_BTBREAK_PARAMS.tight;
+      }
+      if (i >= 10 && artisanCheckTop(d, offset, dpre_dpost_diff, temps[i - 10], temps[i - 8], temps[i - 6], temps[i - 4], temps[i - 2], temps[i], true)) {
+        return ARTISAN_BTBREAK_PARAMS.loose;
+      }
+      return 0;
+    }
+
+    function refineBreakPeakIndex(pts, approxIdx) {
+      const lo = Math.max(0, approxIdx - 1);
+      const hi = Math.min(pts.length - 2, approxIdx + 1);
+      let best = Math.max(0, Math.min(pts.length - 2, approxIdx));
+      for (let k = lo; k <= hi; k++) {
+        if (pts[k].bt >= pts[best].bt) best = k;
+      }
+      return best;
+    }
+
     function getAutoChargeArmTemp() {
-      const target = parseFloat(document.getElementById("inputChargeTemp")?.value) || live.chargeTemp || 158;
-      return Math.max(100, Math.round(target - 50));
+      return 77; // Artisan official threshold: BT > 77°C (170°F)
     }
 
     // Unified post-sample ingestion shared by Simulator AND Phidget 1048 WS
@@ -1487,32 +1560,16 @@
       if (live.monitorPoints.length > 240) live.monitorPoints.shift();
       computeRoRSeries(live.monitorPoints, getRorSpan());
 
-      // Artisan-Grade Sensitive Auto-CHARGE Detection + Peak Back-Dating:
-      // 1) At least 5 valid samples settled after ON / channel swap (prevents connect-jump false trigger)
-      // 2) Pre-charge peak BT >= armTemp (max(100°C, chargeTemp - 50°C))
-      // 3) Dual Artisan trigger from 5s local peak:
-      //    - Fast plunge:   <= 2.5s & drop >= 2.2°C (falling now)
-      //    - Steady plunge: <= 4.5s & drop >= 3.2°C (2 consecutive falling ticks)
-      // 4) Back-dates t=0 & CHARGE BT to the exact peak before drop (just like Artisan!)
-      const armTemp = getAutoChargeArmTemp();
+      // Official Artisan Auto-CHARGE: BT > 77°C, >= 6 samples settled, BTbreak(event='CHARGE')
       const pts = live.monitorPoints;
-      if (document.getElementById("chkAutoCharge").checked && live.monitorStableCount >= 5 && pts.length >= 4) {
-        const pNow = pts[pts.length - 1];
-        const p1 = pts[pts.length - 2];
-        const p2 = pts[pts.length - 3];
-        const winStart = Math.max(0, pts.length - 6);
-        let peakIdx = winStart;
-        for (let i = winStart + 1; i < pts.length - 1; i++) {
-          if (pts[i].bt >= pts[peakIdx].bt) peakIdx = i;
-        }
-        const peakPt = pts[peakIdx];
-        const dropFromPeak = peakPt.bt - pNow.bt;
-        const elapsedFromPeak = pNow.t - peakPt.t;
-        const fastPlunge = elapsedFromPeak <= 2.5 && dropFromPeak >= 2.2 && pNow.bt < p1.bt;
-        const steadyPlunge = elapsedFromPeak <= 4.5 && dropFromPeak >= 3.2 && pNow.bt < p1.bt && p1.bt < p2.bt;
-        if (peakPt.bt >= armTemp && (fastPlunge || steadyPlunge)) {
+      if (document.getElementById("chkAutoCharge").checked && live.monitorStableCount >= 6 && pts.length >= 6 && pt.bt > 77) {
+        const temps = pts.map(p => p.bt);
+        const b = artisanBTbreak(temps, "CHARGE", isArtisanSensitiveMode());
+        if (b > 0) {
+          const peakIdx = refineBreakPeakIndex(pts, pts.length - 1 - b);
+          const peakPt = pts[peakIdx];
           const backfill = pts.slice(peakIdx);
-          enterRecordingMode(true, `자동 투입 감지 (피크 ${peakPt.bt.toFixed(1)}°C → ${pNow.bt.toFixed(1)}°C)`, backfill);
+          enterRecordingMode(true, `Artisan 자동 투입 감지 (투입 ${peakPt.bt.toFixed(1)}°C)`, backfill);
           notifyAutoMarkEvent("CHARGE", `자동 투입 감지 (투입온도 ${peakPt.bt.toFixed(1)}°C) — 기록 시작됨`);
         }
       }
@@ -1556,25 +1613,15 @@
         }
       }
 
-      // Artisan-Grade Physical Auto-DROP Detection:
-      // Works even if 1C was NOT pressed manually & at any drop temp >= 175°C!
-      // When drum door opens & beans dump into cooler, BT plunges sharply from peak.
-      if (document.getElementById("chkAutoDrop").checked && t >= 240 && live.points.length >= 6) {
+      // Official Artisan Auto-DROP: BT > 160°C, roastT >= 4min (240s), BTbreak(event='DROP')
+      // Works even if 1C was NOT pressed manually, with Artisan peak back-dating!
+      if (document.getElementById("chkAutoDrop").checked && t >= 240 && live.points.length >= 6 && pt.bt > 160) {
         const pts = live.points;
-        const pNow = pts[pts.length - 1];
-        const p1 = pts[pts.length - 2];
-        const p2 = pts[pts.length - 3];
-        const winStart = Math.max(0, pts.length - 7);
-        let peakIdx = winStart;
-        for (let i = winStart + 1; i < pts.length - 1; i++) {
-          if (pts[i].bt >= pts[peakIdx].bt) peakIdx = i;
-        }
-        const peakPt = pts[peakIdx];
-        const dropBT = peakPt.bt - pNow.bt;
-        const elapsed = pNow.t - peakPt.t;
-        const fastDump = elapsed <= 3.5 && dropBT >= 3.5 && pNow.bt < p1.bt;
-        const steadyDump = elapsed <= 6.0 && dropBT >= 4.5 && pNow.bt < p1.bt && p1.bt < p2.bt;
-        if (peakPt.bt >= 175 && (fastDump || steadyDump)) {
+        const temps = pts.map(p => p.bt);
+        const b = artisanBTbreak(temps, "DROP", isArtisanSensitiveMode());
+        if (b > 0) {
+          const peakIdx = refineBreakPeakIndex(pts, pts.length - 1 - b);
+          const peakPt = pts[peakIdx];
           const trimmedTail = pts.slice(peakIdx + 1);
           live.points = pts.slice(0, peakIdx + 1);
           live.roastT = peakPt.t;
@@ -1707,11 +1754,11 @@
       live.hopperDropped = false;
       live.mode = "monitor";
       document.getElementById("finishPanel").classList.add("hidden");
-      const armTemp = getAutoChargeArmTemp();
+      const modeLabel = isArtisanSensitiveMode() ? "Artisan 민감" : "Artisan 표준";
       showStatusBanner(
         isWS
-          ? `Phidget 1048 실시간 수집(ON) — Artisan 자동 투입: BT ≥ ${armTemp}°C 이후 2~4초 내 2.2~3.2°C 급강하 감지 시 피크 투입온도 자동 복원 (수동: Space)`
-          : `데이터 수집(ON) — Artisan 자동 투입: BT ≥ ${armTemp}°C 이후 2~4초 내 2.2~3.2°C 급강하 시 피크 투입온도 자동 복원`,
+          ? `Phidget 1048 실시간 수집(ON) — ${modeLabel} BTbreak 자동 투입 감시 중 (BT > 77°C · 6초 안정화 후 자동 감지, 수동: Space)`
+          : `데이터 수집(ON) — ${modeLabel} BTbreak 자동 투입 감시 중 (BT > 77°C · [호퍼 투하(테스트)]로 확인 가능)`,
         ""
       );
       renderLiveUI(); // Immediate 0ms visual feedback!
@@ -4221,6 +4268,19 @@
         if (e.key === "Escape" && document.body.classList.contains("rc-focus")) {
           setFocusMode(false);
         }
+      });
+    })();
+
+    (function initAutoDetectMode() {
+      const sel = document.getElementById("selectAutoDetectMode");
+      if (!sel) return;
+      try {
+        const saved = localStorage.getItem("roast_cockpit_autodetect_mode");
+        if (saved === "standard" || saved === "sensitive") sel.value = saved;
+      } catch (_) {}
+      sel.addEventListener("change", () => {
+        try { localStorage.setItem("roast_cockpit_autodetect_mode", sel.value); } catch (_) {}
+        showToast(`자동 감지 민감도 → ${sel.value === "sensitive" ? "Artisan 민감" : "Artisan 표준"}`);
       });
     })();
 
