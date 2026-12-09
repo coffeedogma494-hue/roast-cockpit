@@ -89,7 +89,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base font-bold tracking-tight">ROAST COCKPIT</h1>
-            <span id="appVersionBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.2.3</span>
+            <span id="appVersionBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.2.4</span>
             <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
               <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
               <span id="modeText">대기 (OFF)</span>
@@ -1508,7 +1508,7 @@
 
     function getAutoChargeArmTemp() {
       const target = parseFloat(document.getElementById("inputChargeTemp")?.value) || live.chargeTemp || 158;
-      return Math.max(115, Math.round(target - 35));
+      return Math.max(100, Math.round(target - 50));
     }
 
     // Unified post-sample ingestion shared by Simulator AND Phidget 1048 WS
@@ -1522,23 +1522,33 @@
       if (live.monitorPoints.length > 240) live.monitorPoints.shift();
       computeRoRSeries(live.monitorPoints, getRorSpan());
 
-      // Hardened Auto-CHARGE Detection (Ozturk 5kg real-hardware safe):
-      // 1) At least 6 valid samples settled after ON / channel swap (prevents connect-jump false trigger)
-      // 2) Drum preheated above arm threshold (max(115°C, chargeTemp - 35°C))
-      // 3) Sustained drop: >= 5.0°C drop over 4 seconds AND 3 consecutive falling samples
+      // Artisan-Grade Sensitive Auto-CHARGE Detection + Peak Back-Dating:
+      // 1) At least 5 valid samples settled after ON / channel swap (prevents connect-jump false trigger)
+      // 2) Pre-charge peak BT >= armTemp (max(100°C, chargeTemp - 50°C))
+      // 3) Dual Artisan trigger from 5s local peak:
+      //    - Fast plunge:   <= 2.5s & drop >= 2.2°C (falling now)
+      //    - Steady plunge: <= 4.5s & drop >= 3.2°C (2 consecutive falling ticks)
+      // 4) Back-dates t=0 & CHARGE BT to the exact peak before drop (just like Artisan!)
       const armTemp = getAutoChargeArmTemp();
       const pts = live.monitorPoints;
-      if (document.getElementById("chkAutoCharge").checked && live.monitorStableCount >= 6 && pts.length >= 5) {
+      if (document.getElementById("chkAutoCharge").checked && live.monitorStableCount >= 5 && pts.length >= 4) {
         const pNow = pts[pts.length - 1];
         const p1 = pts[pts.length - 2];
         const p2 = pts[pts.length - 3];
-        const p3 = pts[pts.length - 4];
-        const pPrev = pts[pts.length - 5];
-        const isSustainedDrop = pNow.bt < p1.bt && p1.bt < p2.bt && p2.bt < p3.bt;
-        const dropAmt = pPrev.bt - pNow.bt;
-        if (pPrev.bt >= armTemp && isSustainedDrop && dropAmt >= 5.0) {
-          enterRecordingMode(true, `자동 투입 감지 (${pPrev.bt.toFixed(1)}→${pNow.bt.toFixed(1)}°C 급강하)`);
-          notifyAutoMarkEvent("CHARGE", `자동 투입 감지 (BT ${pNow.bt.toFixed(1)}°C) — 기록 시작됨`);
+        const winStart = Math.max(0, pts.length - 6);
+        let peakIdx = winStart;
+        for (let i = winStart + 1; i < pts.length - 1; i++) {
+          if (pts[i].bt >= pts[peakIdx].bt) peakIdx = i;
+        }
+        const peakPt = pts[peakIdx];
+        const dropFromPeak = peakPt.bt - pNow.bt;
+        const elapsedFromPeak = pNow.t - peakPt.t;
+        const fastPlunge = elapsedFromPeak <= 2.5 && dropFromPeak >= 2.2 && pNow.bt < p1.bt;
+        const steadyPlunge = elapsedFromPeak <= 4.5 && dropFromPeak >= 3.2 && pNow.bt < p1.bt && p1.bt < p2.bt;
+        if (peakPt.bt >= armTemp && (fastPlunge || steadyPlunge)) {
+          const backfill = pts.slice(peakIdx);
+          enterRecordingMode(true, `자동 투입 감지 (피크 ${peakPt.bt.toFixed(1)}°C → ${pNow.bt.toFixed(1)}°C)`, backfill);
+          notifyAutoMarkEvent("CHARGE", `자동 투입 감지 (투입온도 ${peakPt.bt.toFixed(1)}°C) — 기록 시작됨`);
         }
       }
     }
@@ -1704,8 +1714,8 @@
       const armTemp = getAutoChargeArmTemp();
       showStatusBanner(
         isWS
-          ? `Phidget 1048 실시간 수집(ON) — 자동 투입 기준: BT ≥ ${armTemp}°C 예열 후 4초간 5°C 이상 연속 급강하 시 자동 기록 (수동 시작: ⏺ 기록 시작 / Space)`
-          : `데이터 수집(ON) — 자동 투입 기준: BT ≥ ${armTemp}°C 이후 4초간 5°C 이상 연속 급강하 ([호퍼 생두 투하]로 테스트 가능)`,
+          ? `Phidget 1048 실시간 수집(ON) — Artisan 자동 투입: BT ≥ ${armTemp}°C 이후 2~4초 내 2.2~3.2°C 급강하 감지 시 피크 투입온도 자동 복원 (수동: Space)`
+          : `데이터 수집(ON) — Artisan 자동 투입: BT ≥ ${armTemp}°C 이후 2~4초 내 2.2~3.2°C 급강하 시 피크 투입온도 자동 복원`,
         ""
       );
       renderLiveUI(); // Immediate 0ms visual feedback!
@@ -1714,7 +1724,7 @@
     }
 
     // INSTANT REACTION: Enter Recording Mode immediately
-    function enterRecordingMode(isAuto = false, reason = "") {
+    function enterRecordingMode(isAuto = false, reason = "", backfillPts = null) {
       live.chargeTemp = parseFloat(document.getElementById("inputChargeTemp").value) || 158;
       live.chargeWeight = parseFloat(document.getElementById("inputChargeWeight").value) || 1000;
       const isWS = sensorCfg.source === "ws";
@@ -1732,18 +1742,42 @@
       }
       live.hopperDropped = false;
       live.mode = "recording";
-      live.roastT = 0;
       live.tp = null;
       live.autoTpMarked = false;
       live.autoDryMarked = false;
       live.autoDropPrompted = false;
       resetAlarmTriggers();
-      live.points = [{ t: 0, bt: +live.bt.toFixed(2), et: +live.et.toFixed(2), ror: 0, etRor: 0 }];
       live.events = [];
+
+      if (Array.isArray(backfillPts) && backfillPts.length >= 2) {
+        const t0 = backfillPts[0].t;
+        live.points = backfillPts.map(p => ({
+          t: +(p.t - t0).toFixed(1),
+          bt: +p.bt.toFixed(2),
+          et: +p.et.toFixed(2),
+          ror: 0,
+          etRor: 0,
+        }));
+        live.roastT = live.points[live.points.length - 1].t;
+        live.bt = live.points[live.points.length - 1].bt;
+        live.et = live.points[live.points.length - 1].et;
+        computeRoRSeries(live.points, getRorSpan());
+        live.events.push({
+          id: "ev-charge-" + Date.now(),
+          t: 0,
+          type: "CHARGE",
+          label: isAuto ? "투입 (자동감지)" : "투입",
+          bt: +live.points[0].bt.toFixed(1),
+        });
+        renderTimeline();
+      } else {
+        live.roastT = 0;
+        live.points = [{ t: 0, bt: +live.bt.toFixed(2), et: +live.et.toFixed(2), ror: 0, etRor: 0 }];
+        addEvent("CHARGE", isAuto ? "투입 (자동감지)" : "투입");
+      }
+
       document.getElementById("finishPanel").classList.add("hidden");
       hideStatusBanner();
-
-      addEvent("CHARGE", isAuto ? "투입 (자동감지)" : "투입");
       renderLiveUI(); // Immediate 0ms visual feedback!
       startLoop();
       showToast(reason ? `${reason} → 기록 모드(REC) 전환!` : "기록 모드(REC) 즉시 시작!");
