@@ -451,7 +451,7 @@ class RoastBridgeServer:
         self.port = port
         self.hz = max(0.5, min(10.0, hz))
         self.clients: Set[WSClient] = set()
-        self._stop_event = asyncio.Event()
+        self._stop_event: Optional[asyncio.Event] = None
 
     async def handle_connection(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer = str(writer.get_extra_info("peername"))
@@ -669,6 +669,7 @@ class RoastBridgeServer:
                 pass
 
     async def run(self) -> None:
+        self._stop_event = asyncio.Event()
         self.backend.start()
         server = await asyncio.start_server(self.handle_connection, self.host, self.port)
         print("============================================================", flush=True)
