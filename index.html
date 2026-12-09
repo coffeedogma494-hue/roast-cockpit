@@ -89,7 +89,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.1</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.2</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
             <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -1479,6 +1479,7 @@
       autoDryMarked: false,
       autoMark200Marked: false,
       autoDropPrompted: false,
+      autoDropCooldownUntil: 0,
       hoverX: null,
     };
 
@@ -1606,6 +1607,75 @@
       return best;
     }
 
+    // 4-Layer Hybrid Auto-DROP Detector tuned for Ozturk 5kg cast-iron drum:
+    // 1) Official Artisan BTbreak(DROP) for crisp breaks (3~5s)
+    // 2) Rolling 45s Peak-Rollover drop for slow cast-iron S-curve drops that BTbreak misses
+    // 3) Open-door ET plunge + BT fall for hot-drum slow-cooling BT probes
+    // 4) Bare-probe hot-air upward spike (+4.5°C in 6s at BT >= 185°C) when beans exit & hot drum air hits bare TC
+    function detectAutoDrop(pts, sensitive = false) {
+      if (!pts || pts.length < 6) return null;
+      const lastIdx = pts.length - 1;
+      const cur = pts[lastIdx];
+      if (cur.t < 180) return null;
+
+      // Layer 1: Official Artisan BTbreak(DROP)
+      if (cur.bt > 160) {
+        const temps = pts.map(p => p.bt);
+        const b = artisanBTbreak(temps, "DROP", sensitive);
+        if (b > 0) {
+          const peakIdx = refineBreakPeakIndex(pts, lastIdx - b);
+          if (pts[peakIdx].bt > 160) return { peakIdx, reason: "Artisan BTbreak" };
+        }
+      }
+
+      // Find rolling 45s BT peak
+      const btWinStart = Math.max(0, lastIdx - 45);
+      let peakIdx = btWinStart;
+      for (let k = btWinStart + 1; k <= lastIdx; k++) {
+        if (pts[k].bt >= pts[peakIdx].bt) peakIdx = k;
+      }
+      const peakPt = pts[peakIdx];
+      const secsSincePeak = cur.t - peakPt.t;
+      const dropFromPeak = peakPt.bt - cur.bt;
+      const prev1 = pts[lastIdx - 1];
+      const prev3 = pts[Math.max(0, lastIdx - 3)];
+      const prev5 = pts[Math.max(0, lastIdx - 5)];
+      const recent5sDelta = cur.bt - prev5.bt;
+
+      // Layer 2: Sustained Peak-Rollover Drop (5kg cast-iron gradual cooling)
+      const minDrop = sensitive ? 1.5 : 2.2;
+      const minRecentDrop = sensitive ? -0.5 : -0.8;
+      if (peakPt.bt > 160 && secsSincePeak >= 3 && dropFromPeak >= minDrop && recent5sDelta <= minRecentDrop && cur.bt < prev1.bt) {
+        return { peakIdx, reason: `피크 대비 -${dropFromPeak.toFixed(1)}°C 하강` };
+      }
+
+      // Layer 3: Open-Door ET Plunge + BT Fall
+      const etWinStart = Math.max(0, lastIdx - 25);
+      let etPeak = pts[etWinStart].et;
+      for (let k = etWinStart + 1; k <= lastIdx; k++) {
+        if (pts[k].et > etPeak) etPeak = pts[k].et;
+      }
+      const etDrop = etPeak - cur.et;
+      if (peakPt.bt > 175 && secsSincePeak >= 3 && etDrop >= 12.0 && dropFromPeak >= 0.7 && cur.bt <= prev3.bt - 0.3 && cur.bt < prev1.bt) {
+        return { peakIdx, reason: `배출 문열림 감지 (BT -${dropFromPeak.toFixed(1)}°C / ET -${etDrop.toFixed(1)}°C)` };
+      }
+
+      // Layer 4: Hot-Drum Bare-Probe Sudden Upward Spike (beans exited -> bare TC exposed to hot air)
+      if (cur.t >= 240 && pts.length >= 22) {
+        const baseIdx = lastIdx - 6;
+        const basePt = pts[baseIdx];
+        const priorPt = pts[Math.max(0, baseIdx - 15)];
+        const priorSlope = (basePt.bt - priorPt.bt) / Math.max(1, basePt.t - priorPt.t);
+        const jump6s = cur.bt - basePt.bt;
+        const minJump = sensitive ? 3.5 : 4.5;
+        if (basePt.bt >= 185 && priorSlope < 0.30 && jump6s >= minJump && cur.bt > prev1.bt) {
+          return { peakIdx: baseIdx, reason: `빈 드럼 열기 급등 감지 (+${jump6s.toFixed(1)}°C/6s)` };
+        }
+      }
+
+      return null;
+    }
+
     function getAutoChargeArmTemp() {
       return 77; // Artisan official threshold: BT > 77°C (170°F)
     }
@@ -1683,23 +1753,20 @@
         }
       }
 
-      // Official Artisan Auto-DROP: BT > 160°C, roastT >= 4min (240s), BTbreak(event='DROP')
-      // Works even if 1C was NOT pressed manually, with Artisan peak back-dating!
-      if (document.getElementById("chkAutoDrop").checked && t >= 240 && live.points.length >= 6 && pt.bt > 160) {
+      // 4-Layer Hybrid Auto-DROP: works for crisp Artisan breaks, slow 5kg cast-iron drops, ET open-door drops, and bare-probe spikes
+      if (document.getElementById("chkAutoDrop").checked && t >= 180 && t >= (live.autoDropCooldownUntil || 0) && live.points.length >= 6) {
         const pts = live.points;
-        const temps = pts.map(p => p.bt);
-        const b = artisanBTbreak(temps, "DROP", isArtisanSensitiveMode());
-        if (b > 0) {
-          const peakIdx = refineBreakPeakIndex(pts, pts.length - 1 - b);
-          const peakPt = pts[peakIdx];
-          const trimmedTail = pts.slice(peakIdx + 1);
-          live.points = pts.slice(0, peakIdx + 1);
+        const dropHit = detectAutoDrop(pts, isArtisanSensitiveMode());
+        if (dropHit) {
+          const peakPt = pts[dropHit.peakIdx];
+          const trimmedTail = pts.slice(dropHit.peakIdx + 1);
+          live.points = pts.slice(0, dropHit.peakIdx + 1);
           live.roastT = peakPt.t;
           live.bt = peakPt.bt;
           live.et = peakPt.et;
           computeRoRSeries(live.points, getRorSpan());
-          triggerDrop({ isAuto: true, peakPt, trimmedTail });
-          notifyAutoMarkEvent("DROP", `배출(DROP) 자동 감지 완료 (피크 ${peakPt.bt.toFixed(1)}°C / ${fmtMMSS(peakPt.t)})`, true);
+          triggerDrop({ isAuto: true, peakPt, trimmedTail, reason: dropHit.reason });
+          notifyAutoMarkEvent("DROP", `배출(DROP) 자동 감지 (${dropHit.reason} · 피크 ${peakPt.bt.toFixed(1)}°C / ${fmtMMSS(peakPt.t)})`, true);
           return;
         }
       }
@@ -1860,6 +1927,7 @@
       live.autoDryMarked = false;
       live.autoMark200Marked = false;
       live.autoDropPrompted = false;
+      live.autoDropCooldownUntil = 0;
       resetAlarmTriggers();
       live.events = [];
 
@@ -1911,7 +1979,8 @@
       panel.classList.remove("hidden");
       renderLiveUI();
       if (isAuto) {
-        showToast(`🔥 배출(DROP) 자동 감지 (${opts.peakPt.bt.toFixed(1)}°C / ${fmtMMSS(opts.peakPt.t)})`);
+        const why = opts.reason ? ` · ${opts.reason}` : "";
+        showToast(`🔥 배출(DROP) 자동 감지 (${opts.peakPt.bt.toFixed(1)}°C / ${fmtMMSS(opts.peakPt.t)}${why})`);
       }
     }
 
@@ -1924,12 +1993,13 @@
         live.lastAutoDropTail = [];
         computeRoRSeries(live.points, getRorSpan());
       }
+      live.autoDropCooldownUntil = live.roastT + 25;
       live.mode = "recording";
       document.getElementById("finishPanel").classList.add("hidden");
       renderTimeline();
       renderLiveUI();
       startLoop();
-      showToast("↩ 배출 취소 — 로스팅 기록 이어갑니다");
+      showToast("↩ 배출 취소 — 로스팅 기록 이어갑니다 (25초간 자동배출 대기)");
     }
 
     function stopAll() {
@@ -3856,7 +3926,7 @@
       live.monitorT = 0; live.roastT = 0;
       live.monitorPoints = []; live.points = []; live.events = [];
       live.tp = null; live.hopperDropped = false;
-      live.autoTpMarked = false; live.autoDryMarked = false; live.autoMark200Marked = false; live.autoDropPrompted = false;
+      live.autoTpMarked = false; live.autoDryMarked = false; live.autoMark200Marked = false; live.autoDropPrompted = false; live.autoDropCooldownUntil = 0;
       if (sensorCfg.source === "ws") {
         sendBridgeCmd({ cmd: "mock_action", action: "reset" });
         if (bridge.bt != null) {
