@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.5</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.6</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -231,7 +231,8 @@
 
           <!-- Live Milestone Snapshot Status Board (상황판: 투입 · TP · 최대RoR · DE · 1C · 200°C · 배출) -->
           <div id="milestoneBoard" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 text-[11px]"></div>
-          <div id="extraEventsStrip" class="hidden flex flex-wrap items-center gap-1 text-[10px]"></div>
+          <!-- Unified Chronological Timeline Strip (All Marked Events Together Under Graph) -->
+          <div id="extraEventsStrip" class="hidden flex flex-wrap items-center gap-1 text-[10px] max-h-[54px] overflow-y-auto pr-0.5 pt-0.5"></div>
 
           <!-- Compact 1-Row Live Action Bar directly under the graph -->
           <div class="pt-2 border-t border-[var(--border)] flex flex-wrap items-center gap-1.5">
@@ -3250,21 +3251,34 @@
       }).join("");
 
       if (strip) {
-        const coreTypes = new Set(["CHARGE", "TP", "PEAK_ROR", "DE", "FC", "MARK200", "DROP"]);
-        const extras = live.events.filter(e => !coreTypes.has(e.type));
-        if (!extras.length) {
+        const sortedAll = live.events.slice().sort((a, b) => a.t - b.t);
+        if (!sortedAll.length) {
           strip.classList.add("hidden");
           strip.innerHTML = "";
         } else {
           strip.classList.remove("hidden");
-          strip.innerHTML = `<span class="text-[var(--muted-foreground)] font-semibold mr-0.5">마킹 로그:</span>` + extras.slice(-8).map(ev => {
+          const evDotCol = t => {
+            if (t === "CHARGE" || t === "FC" || t === "FCE") return "var(--chart-1)";
+            if (t === "TP" || t === "DAMPER") return "var(--chart-2)";
+            if (t === "PEAK_ROR") return "#0891b2";
+            if (t === "DE" || t === "GAS") return "var(--chart-3)";
+            if (t === "MARK200") return "#9333ea";
+            if (t === "DROP") return "var(--success)";
+            if (t === "SC" || t === "GAS_OFF") return "var(--error)";
+            return "var(--primary)";
+          };
+          strip.innerHTML = `<span class="text-[var(--muted-foreground)] font-semibold mr-0.5 shrink-0">타임라인 (${sortedAll.length}):</span>` + sortedAll.map(ev => {
             const snap = resolveEventSnap(ev, live.points);
+            const col = evDotCol(ev.type);
             const parts = [fmtMMSS(ev.t), ev.label];
             if (snap.bt != null) parts.push(`${snap.bt}°`);
             if (snap.ror != null) parts.push(`Δ${snap.ror}`);
+            if (snap.gasShort != null && ev.type !== "GAS") parts.push(`G${snap.gasShort}`);
             if (snap.damperShort != null && ev.type !== "DAMPER") parts.push(`D${snap.damperShort}`);
-            return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono tabular-nums">${escHtml(parts.join(" · "))}</span>`;
+            const tip = `${fmtMMSS(ev.t)} ${ev.label} | BT ${snap.bt ?? "-"}°C · ET ${snap.et ?? "-"}°C · RoR ${snap.ror ?? "-"} · 가스 ${snap.gas ?? "-"} · 댐퍼 ${snap.damper ?? "-"}`;
+            return `<span title="${escHtml(tip)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border font-mono tabular-nums" style="border-color: ${col}"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: ${col}"></span><span>${escHtml(parts.join(" · "))}</span></span>`;
           }).join("");
+          strip.scrollTop = strip.scrollHeight;
         }
       }
     }
@@ -3277,8 +3291,22 @@
         list.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-8 text-center">상단의 [▶ 데이터 수집 (ON)] 또는 [⏺ 기록 시작 (REC)]을 누르면 즉시 시작됩니다.</p>`;
         return;
       }
-      list.innerHTML = live.events.slice().reverse().map(ev => {
+      const evDotCol = t => {
+        if (t === "CHARGE" || t === "FC" || t === "FCE") return "var(--chart-1)";
+        if (t === "TP" || t === "DAMPER") return "var(--chart-2)";
+        if (t === "PEAK_ROR") return "#0891b2";
+        if (t === "DE" || t === "GAS") return "var(--chart-3)";
+        if (t === "MARK200") return "#9333ea";
+        if (t === "DROP") return "var(--success)";
+        if (t === "SC" || t === "GAS_OFF") return "var(--error)";
+        return "var(--primary)";
+      };
+      const sorted = live.events.slice().sort((a, b) => a.t - b.t);
+      list.innerHTML = sorted.map((ev, idx) => {
         const snap = resolveEventSnap(ev, live.points);
+        const col = evDotCol(ev.type);
+        const prevT = idx > 0 ? sorted[idx - 1].t : null;
+        const deltaStr = prevT != null ? `+${fmtMMSS(Math.max(0, ev.t - prevT))}` : "";
         const chips = [];
         if (snap.bt != null) chips.push(`<span class="font-mono font-semibold" style="color: var(--chart-1)">BT ${snap.bt}°</span>`);
         if (snap.et != null) chips.push(`<span class="font-mono" style="color: var(--chart-2)">ET ${snap.et}°</span>`);
@@ -3286,13 +3314,15 @@
         if (snap.gas != null) chips.push(`<span class="font-mono text-[var(--muted-foreground)]">G ${escHtml(snap.gasShort || snap.gas)}</span>`);
         if (snap.damper != null) chips.push(`<span class="font-mono text-[var(--muted-foreground)]">D ${escHtml(snap.damperShort || snap.damper)}</span>`);
         return `
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs" style="border-left: 3px solid ${col}">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background: ${col}"></span>
               <span class="font-mono font-bold tabular-nums">${fmtMMSS(ev.t)}</span>
+              ${deltaStr ? `<span class="font-mono text-[10px] text-[var(--muted-foreground)] tabular-nums">(${deltaStr})</span>` : ""}
               <span class="font-semibold">${escHtml(ev.label)}</span>
             </div>
-            <div class="flex items-center gap-2 flex-wrap text-[11px] tabular-nums mt-0.5">${chips.join("")}</div>
+            <div class="flex items-center gap-2 flex-wrap text-[11px] tabular-nums mt-0.5 pl-3.5">${chips.join("")}</div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
             <button data-adj="${ev.id}" data-delta="-5" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">-5s</button>
@@ -3303,6 +3333,7 @@
           </div>
         </div>`;
       }).join("");
+      list.scrollTop = list.scrollHeight;
     }
 
     function renderLiveUI() {
@@ -3514,7 +3545,7 @@
         `## 이벤트 로그`,
         `| 시간 | 유형 | 내용 | BT (°C) | ET (°C) | RoR | 가스 | 댐퍼 |`,
         `|---|---|---|---|---|---|---|---|`,
-        ...(b.events || []).map(ev => {
+        ...(b.events || []).slice().sort((a, c) => a.t - c.t).map(ev => {
           const snap = resolveEventSnap(ev, b.points);
           return `| ${fmtMMSS(ev.t)} | ${ev.type} | ${ev.label} | ${snap.bt ?? "-"} | ${snap.et ?? "-"} | ${snap.ror ?? "-"} | ${snap.gas ?? "-"} | ${snap.damper ?? "-"} |`;
         }),
@@ -3597,7 +3628,7 @@
         is_master: false,
         roast_notes: notes,
         points: live.points.slice(),
-        events: live.events.slice(),
+        events: live.events.slice().sort((a, b) => a.t - b.t),
         metrics: m,
       };
     }
@@ -3978,7 +4009,7 @@
               <th class="py-1.5">댐퍼</th>
             </tr>
           </thead>
-          <tbody>${(b.events || []).map(ev => {
+          <tbody>${(b.events || []).slice().sort((a, c) => a.t - c.t).map(ev => {
             const snap = resolveEventSnap(ev, b.points);
             return `<tr class="border-b border-[var(--border)]">
               <td class="py-1.5 pr-2.5 font-mono tabular-nums">${fmtMMSS(ev.t)}</td>
