@@ -76,6 +76,13 @@
     canvas { display: block; width: 100%; }
     @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.85); } }
     .pulse-dot { animation: pulseDot 1.1s ease-in-out infinite; }
+    @keyframes recGlow {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.30), 0 0 18px rgba(220, 38, 38, 0.16); }
+      50% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.45), 0 0 26px rgba(220, 38, 38, 0.28); }
+    }
+    .rc-state-rec { border-color: var(--error) !important; border-width: 2px !important; animation: recGlow 1.8s ease-in-out infinite; }
+    .rc-state-mon { border-color: var(--success) !important; border-width: 2px !important; box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.18); }
+    .rc-state-drop { border-color: var(--primary) !important; border-width: 2px !important; box-shadow: 0 0 0 2px rgba(194, 65, 12, 0.18); }
     body.rc-focus .rc-hide-focus { display: none !important; }
   </style>
 </head>
@@ -89,9 +96,9 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.3</span>
-          <span id="modePill" class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
-            <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.4</span>
+          <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
+            <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
           </span>
           <span id="headerSensorPill" class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-medium">
@@ -192,11 +199,14 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
 
         <!-- Main Roast Curve Card (Primary Visual Focus) -->
-        <div class="lg:col-span-9 xl:col-span-10 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col gap-2">
+        <div id="liveChartCard" class="lg:col-span-9 xl:col-span-10 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col gap-2 transition-all">
           <!-- Slim Chart Header -->
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-3 flex-wrap">
-              <span class="font-bold">실시간 로스팅 커브</span>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span id="chartStateBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-tight bg-[var(--secondary)] text-[var(--muted-foreground)] transition">
+                <span id="chartStateDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
+                <span id="chartStateText">⏹ 대기 (OFF)</span>
+              </span>
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-1)"></span>BT</span>
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-2)"></span>ET</span>
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-3)"></span>ΔBT(RoR)</span>
@@ -234,7 +244,7 @@
         <!-- Right-Side Artisan LCD Stack (Always Visible Beside Graph) -->
         <div class="lg:col-span-3 xl:col-span-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2">
           <!-- TIME LCD -->
-          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5 flex flex-col justify-between">
+          <div id="timeLcdCard" class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5 flex flex-col justify-between transition-all">
             <div class="flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
               <span id="kpiTimeLabel">수집 경과</span>
               <span id="kpiPhaseMini" class="font-bold text-[var(--foreground)]">OFF</span>
@@ -1480,6 +1490,7 @@
       autoMark200Marked: false,
       autoDropPrompted: false,
       autoDropCooldownUntil: 0,
+      isAutoStarted: false,
       hoverX: null,
     };
 
@@ -1998,6 +2009,7 @@
       live.autoMark200Marked = false;
       live.autoDropPrompted = false;
       live.autoDropCooldownUntil = 0;
+      live.isAutoStarted = Boolean(isAuto);
       resetAlarmTriggers();
       live.events = [];
 
@@ -2076,6 +2088,7 @@
       stopLoop();
       live.mode = "off";
       live.hopperDropped = false;
+      live.isAutoStarted = false;
       hideStatusBanner();
       renderLiveUI();
       showToast("수집/기록 중지 (OFF)");
@@ -2940,6 +2953,76 @@
         });
       }
 
+      // Live Chart Tally Watermark Pill (unmistakable REC / ON / DROP / OFF visibility from a distance)
+      if (canvasId === "liveChart") {
+        const autoChargeOn = document.getElementById("chkAutoCharge")?.checked;
+        let badgeTxt = "⏹ 대기 (OFF)";
+        let badgeBg = c.card;
+        let badgeStroke = c.border;
+        let badgeFg = c.muted;
+        let showBlinkDot = false;
+
+        if (live.mode === "recording") {
+          badgeTxt = `${live.isAutoStarted ? "AUTO REC" : "REC"} 기록 중 · ${fmtMMSS(live.roastT)}`;
+          badgeBg = c.error;
+          badgeStroke = c.error;
+          badgeFg = "#ffffff";
+          showBlinkDot = true;
+        } else if (live.mode === "monitor") {
+          const armed = autoChargeOn && (points.length ? points[points.length - 1].bt > 77 : false);
+          badgeTxt = armed
+            ? "▶ ON · 자동투입 대기 중"
+            : (autoChargeOn ? "▶ ON · 예열 중 (77°C↑ 자동감지)" : "▶ ON · 수집 중 (수동 기록)");
+          badgeBg = c.success;
+          badgeStroke = c.success;
+          badgeFg = "#ffffff";
+          showBlinkDot = true;
+        } else if (live.mode === "dropped") {
+          badgeTxt = `✓ 배출 완료 · ${fmtMMSS(live.roastT)}`;
+          badgeBg = c.accent;
+          badgeStroke = c.accent;
+          badgeFg = "#ffffff";
+        }
+
+        ctx.save();
+        ctx.font = "800 11px sans-serif";
+        const tw = ctx.measureText(badgeTxt).width;
+        const dotPad = showBlinkDot ? 14 : 0;
+        const bw = tw + dotPad + 18;
+        const bh = 23;
+        const bx = W - pad.right - bw - 6;
+        const by = pad.top + 6;
+        const r = bh / 2;
+
+        ctx.globalAlpha = live.mode === "off" ? 0.82 : 0.92;
+        ctx.beginPath();
+        ctx.moveTo(bx + r, by);
+        ctx.lineTo(bx + bw - r, by);
+        ctx.arcTo(bx + bw, by, bx + bw, by + bh, r);
+        ctx.arcTo(bx + bw, by + bh, bx, by + bh, r);
+        ctx.arcTo(bx, by + bh, bx, by, r);
+        ctx.arcTo(bx, by, bx + bw, by, r);
+        ctx.closePath();
+        ctx.fillStyle = badgeBg;
+        ctx.fill();
+        ctx.strokeStyle = badgeStroke;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.globalAlpha = 1;
+        if (showBlinkDot) {
+          const blink = Math.floor(Date.now() / 650) % 2 === 0;
+          ctx.fillStyle = blink ? "#ffffff" : "rgba(255,255,255,0.35)";
+          ctx.beginPath();
+          ctx.arc(bx + 12, by + bh / 2, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = badgeFg;
+        ctx.textAlign = "left";
+        ctx.fillText(badgeTxt, bx + 9 + dotPad, by + 15.5);
+        ctx.restore();
+      }
+
       // Interactive Crosshair
       if (hoverRatio != null && hoverRatio >= 0 && hoverRatio <= 1 && points.length) {
         const hoverT = minT + hoverRatio * spanT;
@@ -3130,43 +3213,99 @@
       const lastPt = activePts.length ? activePts[activePts.length - 1] : { bt: live.bt, et: live.et, ror: 0, etRor: 0 };
       const metrics = calcMetrics(live.points, live.events, live.chargeWeight, 0);
 
-      // Mode pill & transport buttons
+      // Mode pill, tally borders, chart badge, TIME LCD & browser tab title
+      const modePill = document.getElementById("modePill");
       const modeDot = document.getElementById("modeDot");
       const modeText = document.getElementById("modeText");
+      const chartCard = document.getElementById("liveChartCard");
+      const chartBadge = document.getElementById("chartStateBadge");
+      const chartDot = document.getElementById("chartStateDot");
+      const chartText = document.getElementById("chartStateText");
+      const timeCard = document.getElementById("timeLcdCard");
+      const kpiTimeEl = document.getElementById("kpiTime");
+      const kpiPhaseEl = document.getElementById("kpiPhaseMini");
       const btnMonitor = document.getElementById("btnMonitor");
       const btnRecord = document.getElementById("btnRecord");
+      const autoChargeOn = document.getElementById("chkAutoCharge")?.checked;
+
+      [chartCard, timeCard].forEach(el => {
+        if (el) el.classList.remove("rc-state-rec", "rc-state-mon", "rc-state-drop");
+      });
 
       if (live.mode === "monitor") {
-        modeDot.className = "w-2 h-2 rounded-full pulse-dot";
-        modeDot.style.background = "var(--success)";
-        modeText.textContent = "데이터 수집 중 (ON)";
+        if (chartCard) chartCard.classList.add("rc-state-mon");
+        if (timeCard) timeCard.classList.add("rc-state-mon");
+        if (modePill) modePill.className = "inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full bg-[var(--success)] text-white font-bold transition";
+        modeDot.className = "w-2.5 h-2.5 rounded-full pulse-dot";
+        modeDot.style.background = "#ffffff";
+        modeText.textContent = autoChargeOn ? "ON · 자동투입 대기" : "ON · 수집 중";
+
+        if (chartBadge) chartBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-tight bg-[var(--success)] text-white transition";
+        if (chartDot) { chartDot.className = "w-2 h-2 rounded-full pulse-dot"; chartDot.style.background = "#ffffff"; }
+        if (chartText) chartText.textContent = autoChargeOn ? "▶ ON · 예열/자동투입 대기" : "▶ ON · 실시간 수집 중";
+
         document.getElementById("kpiTimeLabel").textContent = "수집 경과 (ON)";
-        document.getElementById("kpiPhaseMini").textContent = "예열/대기";
+        kpiPhaseEl.textContent = "예열/대기";
+        kpiPhaseEl.className = "font-bold text-[var(--success)]";
+        kpiTimeEl.style.color = "var(--success)";
         btnMonitor.className = "text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--success)] text-[var(--primary-foreground)] transition";
         btnRecord.className = "text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition";
+        document.title = `▶ ON ${lastPt.bt.toFixed(1)}°C — ROAST COCKPIT`;
       } else if (live.mode === "recording") {
-        modeDot.className = "w-2 h-2 rounded-full pulse-dot";
-        modeDot.style.background = "var(--error)";
-        modeText.textContent = "로스팅 기록 중 (REC)";
-        document.getElementById("kpiTimeLabel").textContent = "로스팅 경과 (REC)";
+        if (chartCard) chartCard.classList.add("rc-state-rec");
+        if (timeCard) timeCard.classList.add("rc-state-rec");
+        const recLabel = live.isAutoStarted ? "● REC 자동기록 중" : "● REC 기록 중";
+        if (modePill) modePill.className = "inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full bg-[var(--error)] text-white font-extrabold shadow-sm transition";
+        modeDot.className = "w-2.5 h-2.5 rounded-full pulse-dot";
+        modeDot.style.background = "#ffffff";
+        modeText.textContent = recLabel;
+
+        if (chartBadge) chartBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-tight bg-[var(--error)] text-white shadow-sm transition";
+        if (chartDot) { chartDot.className = "w-2 h-2 rounded-full pulse-dot"; chartDot.style.background = "#ffffff"; }
+        if (chartText) chartText.textContent = recLabel;
+
+        document.getElementById("kpiTimeLabel").textContent = live.isAutoStarted ? "자동 기록 경과 (REC)" : "로스팅 경과 (REC)";
         const ph = live.events.some(e => e.type === "FC") ? "디벨롭" : live.events.some(e => e.type === "DE") ? "마이야르" : "건조";
-        document.getElementById("kpiPhaseMini").textContent = ph;
+        kpiPhaseEl.textContent = `● REC · ${ph}`;
+        kpiPhaseEl.className = "font-extrabold text-[var(--error)]";
+        kpiTimeEl.style.color = "var(--error)";
         btnMonitor.className = "text-xs font-bold px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] opacity-60";
         btnRecord.className = "text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--error)] text-[var(--primary-foreground)] transition";
+        document.title = `● REC ${fmtMMSS(live.roastT)} | ${lastPt.bt.toFixed(1)}°C — ROAST COCKPIT`;
       } else if (live.mode === "dropped") {
-        modeDot.className = "w-2 h-2 rounded-full";
-        modeDot.style.background = "var(--primary)";
-        modeText.textContent = "배출 완료";
-        document.getElementById("kpiPhaseMini").textContent = "배출";
+        if (chartCard) chartCard.classList.add("rc-state-drop");
+        if (timeCard) timeCard.classList.add("rc-state-drop");
+        if (modePill) modePill.className = "inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-white font-bold transition";
+        modeDot.className = "w-2.5 h-2.5 rounded-full";
+        modeDot.style.background = "#ffffff";
+        modeText.textContent = "✓ 배출 완료";
+
+        if (chartBadge) chartBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-tight bg-[var(--primary)] text-white transition";
+        if (chartDot) { chartDot.className = "w-2 h-2 rounded-full"; chartDot.style.background = "#ffffff"; }
+        if (chartText) chartText.textContent = "✓ 배출 완료 — 저장 대기";
+
+        kpiPhaseEl.textContent = "배출 완료";
+        kpiPhaseEl.className = "font-bold text-[var(--primary)]";
+        kpiTimeEl.style.color = "var(--primary)";
         btnMonitor.className = "text-xs font-bold px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]";
         btnRecord.className = "text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90";
+        document.title = `✓ 배출 완료 (${fmtMMSS(live.roastT)}) — ROAST COCKPIT`;
       } else {
-        modeDot.className = "w-2 h-2 rounded-full";
+        if (modePill) modePill.className = "inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition";
+        modeDot.className = "w-2.5 h-2.5 rounded-full";
         modeDot.style.background = "var(--muted-foreground)";
         modeText.textContent = "대기 (OFF)";
-        document.getElementById("kpiPhaseMini").textContent = "OFF";
+
+        if (chartBadge) chartBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-tight bg-[var(--secondary)] text-[var(--muted-foreground)] transition";
+        if (chartDot) { chartDot.className = "w-2 h-2 rounded-full"; chartDot.style.background = "var(--muted-foreground)"; }
+        if (chartText) chartText.textContent = "⏹ 대기 (OFF)";
+
+        kpiPhaseEl.textContent = "OFF";
+        kpiPhaseEl.className = "font-bold text-[var(--muted-foreground)]";
+        kpiTimeEl.style.color = "";
         btnMonitor.className = "text-xs font-bold px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]";
         btnRecord.className = "text-xs font-bold px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90";
+        document.title = "ROAST COCKPIT v2 — 오즈터크 5kg";
       }
 
       document.getElementById("kpiTime").textContent = fmtMMSS(live.mode === "monitor" ? live.monitorT : live.roastT);
@@ -3996,7 +4135,7 @@
       live.monitorT = 0; live.roastT = 0;
       live.monitorPoints = []; live.points = []; live.events = [];
       live.tp = null; live.hopperDropped = false;
-      live.autoTpMarked = false; live.autoDryMarked = false; live.autoMark200Marked = false; live.autoDropPrompted = false; live.autoDropCooldownUntil = 0;
+      live.autoTpMarked = false; live.autoDryMarked = false; live.autoMark200Marked = false; live.autoDropPrompted = false; live.autoDropCooldownUntil = 0; live.isAutoStarted = false;
       if (sensorCfg.source === "ws") {
         sendBridgeCmd({ cmd: "mock_action", action: "reset" });
         if (bridge.bt != null) {
@@ -4012,6 +4151,8 @@
       renderTimeline(); renderLiveUI();
       showToast("세션 초기화 완료");
     });
+
+    document.getElementById("chkAutoCharge").addEventListener("change", () => renderLiveUI());
 
     document.getElementById("btnChargeDrop").addEventListener("click", () => {
       if (live.mode === "recording") triggerDrop();
