@@ -89,7 +89,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.3</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.3.1</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold">
             <span id="modeDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -286,8 +286,11 @@
       <!-- Finish & Auto-Report Save Panel (Shows Right Below Graph on DROP) -->
       <div id="finishPanel" class="hidden bg-[var(--card)] border-2 border-[var(--primary)] rounded-xl p-4 space-y-3">
         <div class="flex items-center justify-between flex-wrap gap-2">
-          <h3 class="text-sm font-bold">배출 완료 — 자동 생성 주요 리포트</h3>
-          <span id="finishDiagBadge" class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)]"></span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-sm font-bold">배출 완료 — 자동 생성 주요 리포트</h3>
+            <span id="finishDiagBadge" class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)]"></span>
+          </div>
+          <button id="btnResumeFromDrop" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold" title="배출이 잘못 감지되었을 때 기록을 그대로 이어갑니다">↩ 기록 이어하기</button>
         </div>
         <div id="finishAutoSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1529,8 +1532,39 @@
         }
       }
 
-      // Auto-DROP suggestion after 1C when reaching typical drop temp (>= 206°C)
-      if (document.getElementById("chkAutoDrop").checked && !live.autoDropPrompted && live.events.some(e => e.type === "FC") && pt.bt >= 206) {
+      // Artisan-Grade Physical Auto-DROP Detection:
+      // Works even if 1C was NOT pressed manually & at any drop temp >= 175°C!
+      // When drum door opens & beans dump into cooler, BT plunges sharply from peak.
+      if (document.getElementById("chkAutoDrop").checked && t >= 240 && live.points.length >= 6) {
+        const pts = live.points;
+        const pNow = pts[pts.length - 1];
+        const p1 = pts[pts.length - 2];
+        const p2 = pts[pts.length - 3];
+        const winStart = Math.max(0, pts.length - 7);
+        let peakIdx = winStart;
+        for (let i = winStart + 1; i < pts.length - 1; i++) {
+          if (pts[i].bt >= pts[peakIdx].bt) peakIdx = i;
+        }
+        const peakPt = pts[peakIdx];
+        const dropBT = peakPt.bt - pNow.bt;
+        const elapsed = pNow.t - peakPt.t;
+        const fastDump = elapsed <= 3.5 && dropBT >= 3.5 && pNow.bt < p1.bt;
+        const steadyDump = elapsed <= 6.0 && dropBT >= 4.5 && pNow.bt < p1.bt && p1.bt < p2.bt;
+        if (peakPt.bt >= 175 && (fastDump || steadyDump)) {
+          const trimmedTail = pts.slice(peakIdx + 1);
+          live.points = pts.slice(0, peakIdx + 1);
+          live.roastT = peakPt.t;
+          live.bt = peakPt.bt;
+          live.et = peakPt.et;
+          computeRoRSeries(live.points, getRorSpan());
+          triggerDrop({ isAuto: true, peakPt, trimmedTail });
+          notifyAutoMarkEvent("DROP", `배출(DROP) 자동 감지 완료 (피크 ${peakPt.bt.toFixed(1)}°C / ${fmtMMSS(peakPt.t)})`, true);
+          return;
+        }
+      }
+
+      // Simulator-only helper prompt (simulator does not physically open drum door)
+      if (sensorCfg.source === "sim" && document.getElementById("chkAutoDrop").checked && !live.autoDropPrompted && live.events.some(e => e.type === "FC") && pt.bt >= 206) {
         live.autoDropPrompted = true;
         const dropMsg = `배출 시점 도달 감지 (BT ${pt.bt.toFixed(1)}°C) — 배출 준비하세요`;
         showStatusBanner(
@@ -1721,17 +1755,51 @@
       showToast(reason ? `${reason} → 기록 모드(REC) 전환!` : "기록 모드(REC) 즉시 시작!");
     }
 
-    function triggerDrop() {
+    function triggerDrop(opts = {}) {
       if (live.mode !== "recording") return;
-      addEvent("DROP", "배출");
+      const isAuto = Boolean(opts && opts.isAuto);
+      live.lastAutoDropTail = Array.isArray(opts?.trimmedTail) ? opts.trimmedTail : [];
+      if (isAuto && opts.peakPt) {
+        live.events.push({
+          id: "ev-drop-" + Date.now(),
+          t: Math.round(opts.peakPt.t),
+          type: "DROP",
+          label: "배출 (자동감지)",
+          bt: +opts.peakPt.bt.toFixed(1),
+        });
+        renderTimeline();
+      } else {
+        addEvent("DROP", "배출");
+      }
       live.mode = "dropped";
       stopLoop();
       hideStatusBanner();
       const defaultDrop = Math.round(live.chargeWeight * 0.855);
       document.getElementById("inputDropWeight").value = defaultDrop;
       updateFinishPreview();
-      document.getElementById("finishPanel").classList.remove("hidden");
+      const panel = document.getElementById("finishPanel");
+      panel.classList.remove("hidden");
       renderLiveUI();
+      if (isAuto) {
+        showToast(`🔥 배출(DROP) 자동 감지 (${opts.peakPt.bt.toFixed(1)}°C / ${fmtMMSS(opts.peakPt.t)})`);
+      }
+    }
+
+    function resumeFromDrop() {
+      if (live.mode !== "dropped") return;
+      live.events = live.events.filter(e => e.type !== "DROP");
+      if (Array.isArray(live.lastAutoDropTail) && live.lastAutoDropTail.length) {
+        live.points.push(...live.lastAutoDropTail);
+        live.roastT = live.points[live.points.length - 1].t;
+        live.lastAutoDropTail = [];
+        computeRoRSeries(live.points, getRorSpan());
+      }
+      live.mode = "recording";
+      document.getElementById("finishPanel").classList.add("hidden");
+      renderTimeline();
+      renderLiveUI();
+      startLoop();
+      showToast("↩ 배출 취소 — 로스팅 기록 이어갑니다");
     }
 
     function stopAll() {
@@ -3503,6 +3571,7 @@
 
     document.getElementById("inputDropWeight").addEventListener("input", updateFinishPreview);
     document.getElementById("btnSaveBatch").addEventListener("click", saveCurrentBatch);
+    document.getElementById("btnResumeFromDrop").addEventListener("click", resumeFromDrop);
     document.getElementById("selectGhost").addEventListener("change", renderLiveUI);
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
