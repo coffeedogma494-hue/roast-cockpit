@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.7</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.8</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -351,6 +351,7 @@
           <button id="btnResumeFromDrop" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold" title="배출이 잘못 감지되었을 때 기록을 그대로 이어갑니다">↩ 기록 이어하기</button>
         </div>
         <div id="finishAutoSummary" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs"></div>
+        <div id="finishEnvPreview" class="hidden text-[11px] text-[var(--muted-foreground)] bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 flex flex-wrap items-center gap-2"></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <label class="space-y-1">
             <span class="text-xs text-[var(--muted-foreground)] block">배출 중량 (g)</span>
@@ -361,8 +362,8 @@
             <div id="finishLossRate" class="text-sm font-bold py-2 tabular-nums">14.5%</div>
           </div>
           <label class="space-y-1">
-            <span class="text-xs text-[var(--muted-foreground)] block">로스팅 메모</span>
-            <input id="inputRoastNotes" type="text" placeholder="향미·배출 상태 메모" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <span class="text-xs text-[var(--muted-foreground)] block">배출 후 메모</span>
+            <input id="inputRoastNotes" type="text" placeholder="향미·배출 상태·색도 메모" class="w-full text-xs px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
           </label>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -377,57 +378,101 @@
         </div>
       </div>
 
-      <!-- Secondary: Compact Sensor & Batch Setup Strip (Expandable Drawer) -->
-      <div class="rc-hide-focus bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2 space-y-2.5 text-xs">
+      <!-- Batch Input Info (Always-Visible Core: Bean Name, Weight) + Optional Env/Weather/Memo & Sensor Strip -->
+      <div class="rc-hide-focus bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 space-y-2 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-bold text-[11px] text-[var(--foreground)]">투입 정보</span>
             <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden">
-              <button id="btnSourceSim" type="button" class="px-2 py-1 text-[11px] font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">🧪 시뮬</button>
-              <button id="btnSourceWS" type="button" class="px-2 py-1 text-[11px] font-semibold bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]">🔌 Phidget 1048</button>
+              <button id="btnSourceSim" type="button" class="px-2 py-0.5 text-[11px] font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">🧪 시뮬</button>
+              <button id="btnSourceWS" type="button" class="px-2 py-0.5 text-[11px] font-semibold bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]">🔌 Phidget 1048</button>
             </div>
             <span id="bridgeStatusBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] text-[11px] font-medium">
               <span id="bridgeStatusDot" class="w-2 h-2 rounded-full" style="background: var(--muted-foreground);"></span>
               <span id="bridgeStatusText">시뮬레이터 모드</span>
             </span>
-            <span id="setupSummaryText" class="text-[11px] text-[var(--muted-foreground)] hidden md:inline">에티오피아 예가체프 G1 · 1000g · 예열 158°C</span>
+            <span id="setupSummaryText" class="text-[11px] text-[var(--muted-foreground)] hidden xl:inline">에티오피아 예가체프 G1 · 1000g · 예열 158°C</span>
+            <span id="envSummaryPill" class="hidden text-[11px] px-2 py-0.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] font-medium"></span>
           </div>
-          <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap">
             <span id="bridgeRawChannels" class="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">CH0: - · CH1: -</span>
+            <button id="btnToggleEnvDrawer" type="button" class="text-[11px] px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold" title="실내 기온 · 습도 · 기상 상태 · 생두 수분/밀도 · 투입 전 메모 등 추가 옵션 입력">
+              🌤️ 환경·추가정보
+            </button>
             <button id="btnToggleBridgeSettings" type="button" class="text-[11px] px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">
               ⚙️ 채널/보정
             </button>
           </div>
         </div>
 
-        <!-- Collapsible Batch Setup Fields -->
-        <div id="batchSetupDrawer" class="hidden pt-2 border-t border-[var(--border)] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 items-end">
-          <label class="space-y-1 col-span-2">
-            <span class="text-[11px] text-[var(--muted-foreground)] block">원두명</span>
-            <input id="inputBeanName" type="text" value="에티오피아 예가체프 G1" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        <!-- Always-Visible Core Charge Info (생두명 · 투입 중량 · 예열 목표 · 고스트 · Lot) -->
+        <div id="batchSetupDrawer" class="pt-2 border-t border-[var(--border)] grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-12 gap-2 items-end">
+          <label class="space-y-1 col-span-2 sm:col-span-3 lg:col-span-4">
+            <span class="text-[11px] text-[var(--muted-foreground)] block font-medium">생두명 (필수)</span>
+            <input id="inputBeanName" type="text" value="에티오피아 예가체프 G1" placeholder="생두명 / 블렌드명 입력" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-medium">
           </label>
-          <label class="space-y-1">
-            <span class="text-[11px] text-[var(--muted-foreground)] block">투입 중량 (g)</span>
-            <input id="inputChargeWeight" type="number" min="300" max="5000" step="50" value="1000" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+          <label class="space-y-1 col-span-1 sm:col-span-1 lg:col-span-2">
+            <span class="text-[11px] text-[var(--muted-foreground)] block font-medium">투입 중량 (g)</span>
+            <input id="inputChargeWeight" type="number" min="300" max="5000" step="50" value="1000" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums font-semibold">
           </label>
-          <label class="space-y-1">
+          <label class="space-y-1 col-span-1 sm:col-span-2 lg:col-span-2">
             <span class="text-[11px] text-[var(--muted-foreground)] block">예열 목표 (°C)</span>
-            <input id="inputChargeTemp" type="number" min="120" max="220" step="1" value="158" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            <input id="inputChargeTemp" type="number" min="120" max="220" step="1" value="158" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
           </label>
-          <label class="space-y-1">
-            <span class="text-[11px] text-[var(--muted-foreground)] block">DE 자동 기준 (°C)</span>
-            <input id="inputDryTemp" type="number" min="140" max="175" step="1" value="160" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
-          </label>
-          <label class="space-y-1">
-            <span class="text-[11px] text-[var(--muted-foreground)] block">체크 자동 마킹 (°C)</span>
-            <input id="inputMark200Temp" type="number" min="175" max="230" step="1" value="200" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
-          </label>
-          <label class="space-y-1">
+          <label class="space-y-1 col-span-1 sm:col-span-3 lg:col-span-2">
             <span class="text-[11px] text-[var(--muted-foreground)] block">고스트 커브</span>
-            <select id="selectGhost" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"></select>
+            <select id="selectGhost" class="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"></select>
           </label>
-          <label class="space-y-1">
+          <label class="space-y-1 col-span-1 sm:col-span-3 lg:col-span-2">
             <span class="text-[11px] text-[var(--muted-foreground)] block">생두 Lot</span>
-            <select id="selectLot" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"></select>
+            <select id="selectLot" class="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"></select>
+          </label>
+        </div>
+
+        <!-- Collapsible Optional Environment, Weather, Green Bean Specs, Auto-Mark Thresholds & Pre-Roast Memo -->
+        <div id="batchEnvDrawer" class="hidden pt-2 border-t border-dashed border-[var(--border)] space-y-2">
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 items-end">
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block">실내 기온 (°C)</span>
+              <input id="inputAmbientTemp" type="number" step="0.5" min="-10" max="50" placeholder="예: 21.5" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block">실내 습도 (%)</span>
+              <input id="inputAmbientHumidity" type="number" step="1" min="0" max="100" placeholder="예: 45" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block">기상 상태</span>
+              <select id="selectWeather" class="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <option value="">선택 안 함</option>
+                <option value="☀️ 맑음">☀️ 맑음</option>
+                <option value="⛅ 구름">⛅ 구름</option>
+                <option value="☁️ 흐림">☁️ 흐림</option>
+                <option value="🌧️ 비">🌧️ 비</option>
+                <option value="❄️ 눈">❄️ 눈</option>
+                <option value="💨 건조·바람">💨 건조·바람</option>
+                <option value="🌫️ 습함·안개">🌫️ 습함·안개</option>
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block">생두 수분 (%)</span>
+              <input id="inputGreenMoisture" type="number" step="0.1" min="5" max="20" placeholder="예: 11.2" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block">생두 밀도 (g/L)</span>
+              <input id="inputGreenDensity" type="number" step="5" min="400" max="950" placeholder="예: 710" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block">DE 자동 기준 (°C)</span>
+              <input id="inputDryTemp" type="number" min="140" max="175" step="1" value="160" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block">체크 자동 마킹 (°C)</span>
+              <input id="inputMark200Temp" type="number" min="175" max="230" step="1" value="200" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+          </div>
+          <label class="block space-y-1">
+            <span class="text-[11px] text-[var(--muted-foreground)] block">기타 투입 메모 (옵션)</span>
+            <input id="inputPreRoastMemo" type="text" placeholder="예: 예열 25분 충분 · 1배치 · 워시드/내추럴 · 특이사항 메모" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
           </label>
         </div>
 
@@ -787,6 +832,7 @@
                   <span id="detailDiag" class="text-xs px-2 py-0.5 rounded border border-[var(--border)]"></span>
                 </div>
                 <p id="detailSub" class="text-xs text-[var(--muted-foreground)] mt-1"></p>
+                <div id="detailEnvBar" class="hidden flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px]"></div>
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <button id="btnToggleMaster" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">마스터 지정</button>
@@ -1210,6 +1256,58 @@
         st.seq += 1;
       }
       try { localStorage.setItem(BATCH_SEQ_KEY, JSON.stringify(st)); } catch (_) {}
+    }
+
+    const ROAST_ENV_KEY = "roast_cockpit_env_v1";
+
+    function readCurrentEnvInputs() {
+      const numOrNull = id => {
+        const raw = (document.getElementById(id)?.value || "").trim();
+        if (raw === "") return null;
+        const n = parseFloat(raw);
+        return isNaN(n) ? null : n;
+      };
+      const ambient_temp_c = numOrNull("inputAmbientTemp");
+      const humidity_pct = numOrNull("inputAmbientHumidity");
+      const weather = (document.getElementById("selectWeather")?.value || "").trim() || null;
+      const green_moisture_pct = numOrNull("inputGreenMoisture");
+      const green_density = numOrNull("inputGreenDensity");
+      const pre_memo = (document.getElementById("inputPreRoastMemo")?.value || "").trim() || null;
+      const hasAny = ambient_temp_c != null || humidity_pct != null || weather != null || green_moisture_pct != null || green_density != null || pre_memo != null;
+      return hasAny ? { ambient_temp_c, humidity_pct, weather, green_moisture_pct, green_density, pre_memo } : null;
+    }
+
+    function formatEnvParts(env) {
+      if (!env) return [];
+      const parts = [];
+      if (env.weather) parts.push(env.weather);
+      if (env.ambient_temp_c != null) parts.push(`기온 ${env.ambient_temp_c}°C`);
+      if (env.humidity_pct != null) parts.push(`습도 ${env.humidity_pct}%`);
+      if (env.green_moisture_pct != null) parts.push(`수분 ${env.green_moisture_pct}%`);
+      if (env.green_density != null) parts.push(`밀도 ${env.green_density}g/L`);
+      return parts;
+    }
+
+    function saveEnvDefaults() {
+      const env = readCurrentEnvInputs();
+      try {
+        localStorage.setItem(ROAST_ENV_KEY, JSON.stringify({
+          ambient_temp_c: env?.ambient_temp_c ?? "",
+          humidity_pct: env?.humidity_pct ?? "",
+          weather: env?.weather ?? "",
+        }));
+      } catch (_) {}
+    }
+
+    function loadEnvDefaults() {
+      try {
+        const raw = localStorage.getItem(ROAST_ENV_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.ambient_temp_c !== "" && saved.ambient_temp_c != null) document.getElementById("inputAmbientTemp").value = saved.ambient_temp_c;
+        if (saved.humidity_pct !== "" && saved.humidity_pct != null) document.getElementById("inputAmbientHumidity").value = saved.humidity_pct;
+        if (saved.weather) document.getElementById("selectWeather").value = saved.weather;
+      } catch (_) {}
     }
 
     function generateSampleMasterBatch() {
@@ -3624,9 +3722,13 @@
     function buildBatchMarkdown(b) {
       const m = b.metrics;
       const post1c = getPost1cInfo(b);
+      const envParts = formatEnvParts(b.env);
       const defaultCost = parseInt(document.getElementById("reportDefaultCost")?.value, 10) || 17500;
       const sellPrice = parseInt(document.getElementById("reportSellPrice")?.value, 10) || 38000;
       const cost = getBatchCostRow(b, defaultCost, sellPrice);
+      const memoLines = [];
+      if (b.env?.pre_memo) memoLines.push(`- 투입 전 메모: ${b.env.pre_memo}`);
+      if (b.roast_notes) memoLines.push(`- 배출 후 메모: ${b.roast_notes}`);
       return [
         `# ${b.roast_date} ${b.bean_name} (${b.batch_code})`,
         ``,
@@ -3636,6 +3738,7 @@
         `|---|---|`,
         `| 고유 로그번호 | \`${b.batch_code}\` |`,
         `| 투입 / 배출 중량 | ${b.charge_weight_g}g → ${b.drop_weight_g || "-"}g (감량률 **${b.loss_rate_pct ?? "-"}%**) |`,
+        ...(envParts.length ? [`| 환경 / 생두 정보 | ${envParts.join(" · ")} |`] : []),
         `| 총 로스팅 시간 | ${fmtMMSS(m.total_s)} |`,
         `| 배출 온도 (Drop BT) | ${m.drop_bt ?? "-"} °C |`,
         `| 1C 이후 온도 상승 | **${post1c.shortText}** ${post1c.rise != null ? `(${post1c.fcBt.toFixed(1)}°C → ${post1c.dropBt.toFixed(1)}°C)` : "(1C 미마킹)"} |`,
@@ -3653,7 +3756,7 @@
         }),
         ``,
         `## 메모`,
-        b.roast_notes || "-",
+        memoLines.length ? memoLines.join("\n") : "-",
       ].join("\n");
     }
 
@@ -3711,11 +3814,14 @@
 
     function buildDraftBatchObj() {
       const beanName = document.getElementById("inputBeanName").value.trim() || "이름 없는 배치";
+      const chargeW = parseFloat(document.getElementById("inputChargeWeight").value) || live.chargeWeight || 1000;
+      const chargeT = parseFloat(document.getElementById("inputChargeTemp").value) || live.chargeTemp || 158;
       const dropW = parseFloat(document.getElementById("inputDropWeight").value) || 0;
       const notes = document.getElementById("inputRoastNotes").value.trim();
+      const env = readCurrentEnvInputs();
       const lotId = document.getElementById("selectLot").value;
       const linkedLot = lotId ? store.lots.find(l => l.id === lotId) : null;
-      const m = calcMetrics(live.points, live.events, live.chargeWeight, dropW);
+      const m = calcMetrics(live.points, live.events, chargeW, dropW);
       const now = new Date();
       const customCode = (document.getElementById("inputBatchCode")?.value || "").trim();
       const batchCode = customCode || peekNextBatchCode(now);
@@ -3725,11 +3831,13 @@
         roast_date: fmtLocalDate(now),
         roast_time: fmtLocalTime(now),
         bean_name: beanName,
-        charge_weight_g: live.chargeWeight,
+        charge_weight_g: chargeW,
+        charge_temp_c: chargeT,
         drop_weight_g: dropW,
         loss_rate_pct: m.loss_rate_pct,
         unit_cost_krw: linkedLot ? linkedLot.unit_cost_krw : null,
         is_master: false,
+        env,
         roast_notes: notes,
         points: live.points.slice(),
         events: live.events.slice().sort((a, b) => a.t - b.t),
@@ -3759,6 +3867,19 @@
           <div class="font-bold tabular-nums mt-0.5">${v}</div>
         </div>
       `).join("");
+
+      const envEl = document.getElementById("finishEnvPreview");
+      if (envEl) {
+        const parts = formatEnvParts(draft.env);
+        if (draft.env?.pre_memo) parts.push(`투입메모: ${draft.env.pre_memo}`);
+        if (parts.length) {
+          envEl.classList.remove("hidden");
+          envEl.innerHTML = `<span class="font-semibold text-[var(--foreground)]">환경·투입옵션:</span>` + parts.map(p => `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)]">${escHtml(p)}</span>`).join("");
+        } else {
+          envEl.classList.add("hidden");
+          envEl.innerHTML = "";
+        }
+      }
     }
 
     async function saveCurrentBatch() {
@@ -4088,6 +4209,18 @@
       document.getElementById("detailCode").textContent = b.batch_code;
       document.getElementById("detailDiag").textContent = b.metrics.diagnosis;
       document.getElementById("detailSub").textContent = `${b.roast_date} ${b.roast_time} · 투입 ${b.charge_weight_g}g → 배출 ${b.drop_weight_g || "-"}g (감량 ${b.loss_rate_pct ?? "-"}%) ${b.roast_notes ? "· " + b.roast_notes : ""}`;
+      const detailEnvEl = document.getElementById("detailEnvBar");
+      if (detailEnvEl) {
+        const envParts = formatEnvParts(b.env);
+        if (b.env?.pre_memo) envParts.push(`투입메모: ${b.env.pre_memo}`);
+        if (envParts.length) {
+          detailEnvEl.classList.remove("hidden");
+          detailEnvEl.innerHTML = envParts.map(p => `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">${escHtml(p)}</span>`).join("");
+        } else {
+          detailEnvEl.classList.add("hidden");
+          detailEnvEl.innerHTML = "";
+        }
+      }
       document.getElementById("btnToggleMaster").textContent = b.is_master ? "★ 마스터 해제" : "마스터 지정";
       const post1c = getPost1cInfo(b);
       document.getElementById("detailMetricsGrid").innerHTML = [
@@ -4220,15 +4353,17 @@
     function exportCostReportCSV() {
       const defaultCost = parseInt(document.getElementById("reportDefaultCost")?.value, 10) || 17500;
       const sellPrice = parseInt(document.getElementById("reportSellPrice")?.value, 10) || 38000;
-      const header = "일자,로그번호,원두명,투입kg,배출kg,감량률(%),생두단가(원/kg),원두제조원가(원/kg),마진율(%),DTR(%),1C이후상승(°C),AUC,QC총점";
+      const header = "일자,로그번호,원두명,투입kg,배출kg,감량률(%),생두단가(원/kg),원두제조원가(원/kg),마진율(%),DTR(%),1C이후상승(°C),AUC,QC총점,기온(°C),습도(%),기상,투입메모";
       const rows = store.batches.map(b => {
         const r = getBatchCostRow(b, defaultCost, sellPrice);
         const p1c = getPost1cInfo(b);
+        const q = s => `"${String(s || "").replace(/"/g, '""')}"`;
         return [
-          b.roast_date, b.batch_code, `"${b.bean_name.replace(/"/g, '""')}"`,
+          b.roast_date, b.batch_code, q(b.bean_name),
           r.chargeKg.toFixed(3), r.dropKg.toFixed(3), r.lossPct.toFixed(2),
           r.greenCost, r.roastedCostPerKg, r.marginPct,
           b.metrics.dtr, p1c.rise != null ? p1c.rise.toFixed(1) : "", b.metrics.auc ?? "", b.qc ? b.qc.total.toFixed(2) : "",
+          b.env?.ambient_temp_c ?? "", b.env?.humidity_pct ?? "", q(b.env?.weather), q(b.env?.pre_memo),
         ].join(",");
       });
       downloadText(`roast_cost_report_${new Date().toISOString().slice(0, 10)}.csv`, "\uFEFF" + [header, ...rows].join("\n"), "text/csv;charset=utf-8");
@@ -5082,13 +5217,18 @@
 
     document.getElementById("chkPathIntegral").addEventListener("change", renderLiveUI);
 
-    // Graph Focus Mode & Collapsible Batch/Sensor Drawer
+    // Graph Focus Mode & Collapsible Env/Sensor Drawer
     (function initCockpitFocusControls() {
       const btnFocus = document.getElementById("btnToggleFocus");
       const btnSetup = document.getElementById("btnToggleSetupDrawer");
+      const btnEnv = document.getElementById("btnToggleEnvDrawer");
       const setupDrawer = document.getElementById("batchSetupDrawer");
+      const envDrawer = document.getElementById("batchEnvDrawer");
       const bridgeDrawer = document.getElementById("bridgeConfigPanel");
       const summaryEl = document.getElementById("setupSummaryText");
+      const envPill = document.getElementById("envSummaryPill");
+
+      loadEnvDefaults();
 
       const syncSetupSummary = () => {
         if (!summaryEl) return;
@@ -5102,15 +5242,57 @@
       });
       syncSetupSummary();
 
+      const syncEnvSummary = () => {
+        const env = readCurrentEnvInputs();
+        const parts = formatEnvParts(env);
+        if (env?.pre_memo) parts.push("메모있음");
+        if (envPill) {
+          if (parts.length) {
+            envPill.classList.remove("hidden");
+            envPill.textContent = parts.join(" · ");
+          } else {
+            envPill.classList.add("hidden");
+            envPill.textContent = "";
+          }
+        }
+        saveEnvDefaults();
+        if (live.mode === "dropped") updateFinishPreview();
+      };
+      ["inputAmbientTemp", "inputAmbientHumidity", "selectWeather", "inputGreenMoisture", "inputGreenDensity", "inputPreRoastMemo"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener("input", syncEnvSummary);
+          el.addEventListener("change", syncEnvSummary);
+        }
+      });
+      syncEnvSummary();
+
+      if (btnEnv && envDrawer) {
+        btnEnv.addEventListener("click", () => {
+          const willOpen = envDrawer.classList.contains("hidden");
+          envDrawer.classList.toggle("hidden", !willOpen);
+          btnEnv.className = willOpen
+            ? "text-[11px] px-2 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold"
+            : "text-[11px] px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold";
+        });
+      }
+
       if (btnSetup && setupDrawer) {
         btnSetup.addEventListener("click", () => {
           if (document.body.classList.contains("rc-focus")) {
             document.body.classList.remove("rc-focus");
             if (btnFocus) btnFocus.textContent = "📺 차트 집중";
           }
-          const willOpen = setupDrawer.classList.contains("hidden");
-          setupDrawer.classList.toggle("hidden", !willOpen);
-          if (willOpen && sensorCfg.source === "ws" && bridgeDrawer) {
+          if (envDrawer) {
+            const willOpen = envDrawer.classList.contains("hidden");
+            envDrawer.classList.toggle("hidden", !willOpen);
+            if (btnEnv) {
+              btnEnv.className = willOpen
+                ? "text-[11px] px-2 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold"
+                : "text-[11px] px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold";
+            }
+          }
+          if (sensorCfg.source === "ws" && bridgeDrawer) {
             bridgeDrawer.classList.remove("hidden");
           }
           setupDrawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
