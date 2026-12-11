@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.6</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.7</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -573,6 +573,46 @@
         </div>
       </div>
 
+      <!-- RoR Differential Analytics & Mathematical Forecast Dashboard -->
+      <div id="rorAnalyticsDashboard" class="rc-hide-focus bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-bold text-xs">📊 RoR 미분 분석 &amp; 수학적 예측 대시보드</span>
+            <span id="rorTrendBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] font-semibold">대기 중</span>
+            <span id="rorSmoothPill" class="font-mono text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] tabular-nums">안정도 -</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] text-[var(--muted-foreground)] hidden sm:inline">가중 2차회귀(dBT/dt · d²BT/dt²) + 열관성 감쇠예측</span>
+            <button id="btnToggleRorDash" type="button" class="text-[11px] px-2 py-0.5 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">접기</button>
+          </div>
+        </div>
+
+        <div id="rorAnalyticsBody" class="space-y-2">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 items-stretch">
+            <!-- Left 7 cols: Phase & Special-Segment Average RoR Cards -->
+            <div id="rorPhaseGrid" class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+
+            <!-- Right 5 cols: Mathematical Forecast & Trend Sparkline -->
+            <div id="rorForecastCard" class="lg:col-span-5 p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] flex flex-col justify-between gap-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-[var(--foreground)]">예상 RoR &amp; 2차 미분 추세</span>
+                <span id="rorDerivReadout" class="font-mono text-[11px] font-bold tabular-nums text-[var(--muted-foreground)]">dBT/dt - · d²BT/dt² -</span>
+              </div>
+              <div id="rorForecastGrid" class="grid grid-cols-3 gap-1.5 text-center"></div>
+              <div id="rorForecastSparkWrap" class="w-full h-[38px] rounded bg-[var(--card)] border border-[var(--border)]/60 overflow-hidden flex items-center justify-center text-[10px] text-[var(--muted-foreground)]">
+                기록을 시작하면 최근 60초 실측 + 90초 예상 RoR 곡선이 표시됩니다
+              </div>
+            </div>
+          </div>
+
+          <!-- Minute-by-Minute RoR Strip -->
+          <div id="rorMinuteStrip" class="flex flex-wrap items-center gap-1 pt-1 border-t border-[var(--border)]/70 text-[11px]">
+            <span class="text-[var(--muted-foreground)] font-semibold mr-1">분당 RoR:</span>
+            <span class="text-[var(--muted-foreground)] text-[11px]">기록 시작 후 1분 단위로 자동 계산됩니다</span>
+          </div>
+        </div>
+      </div>
+
       <!-- Path-Integral Thermal Copilot Bar (Compact) -->
       <div id="copilotBar" class="rc-hide-focus bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2 flex-wrap">
@@ -888,6 +928,7 @@
             <div class="w-full overflow-x-auto">
               <canvas id="detailChart" data-height="320" style="height: 320px;" class="w-full min-w-[460px]"></canvas>
             </div>
+            <div id="detailRorAnalytics" class="space-y-2"></div>
             <div id="detailEventsTable" class="overflow-x-auto"></div>
 
             <!-- Cupping / QC Score Card -->
@@ -2765,6 +2806,455 @@
       return { center, upper, lower, pred60, drop205T, rorAccelPerMin, rorTrend };
     }
 
+    // ==================== MATHEMATICAL RoR DIFFERENTIAL ANALYTICS & FORECAST ENGINE ====================
+    function solve3x3(A, b) {
+      const det3 = (m) =>
+        m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+        m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+        m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+      const D = det3(A);
+      if (!isFinite(D) || Math.abs(D) < 1e-10) return null;
+      const repCol = (col) => A.map((row, r) => row.map((v, c) => (c === col ? b[r] : v)));
+      return [det3(repCol(0)) / D, det3(repCol(1)) / D, det3(repCol(2)) / D];
+    }
+
+    // Weighted Local Quadratic Regression (Savitzky-Golay generalization) on BT(t):
+    // Fits BT(τ) ≈ a + b·τ + d·τ² (τ = (t - t_now)/60 in minutes, exp-weighted toward now)
+    // Returns noise-filtered 1st derivative (rorSmooth = b, °C/min) and 2nd derivative (rorAccel = 2d, °C/min²)
+    function fitWeightedQuadraticBT(points, windowSec = 45) {
+      if (!points || points.length < 8) return null;
+      const last = points[points.length - 1];
+      const tNow = last.t;
+      const win = points.filter(p => p.t >= tNow - windowSec && p.t <= tNow);
+      if (win.length < 7 || (tNow - win[0].t) < 10) return null;
+
+      let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0;
+      let y0 = 0, y1 = 0, y2 = 0;
+      const tauDecay = Math.max(0.25, (windowSec / 60) * 0.55);
+
+      for (const p of win) {
+        const x = (p.t - tNow) / 60; // minutes <= 0
+        const w = Math.exp(x / tauDecay);
+        const x2 = x * x;
+        s0 += w;
+        s1 += w * x;
+        s2 += w * x2;
+        s3 += w * x2 * x;
+        s4 += w * x2 * x2;
+        y0 += w * p.bt;
+        y1 += w * x * p.bt;
+        y2 += w * x2 * p.bt;
+      }
+
+      const sol = solve3x3(
+        [[s0, s1, s2], [s1, s2, s3], [s2, s3, s4]],
+        [y0, y1, y2]
+      );
+      if (!sol) return null;
+      const [a, b, d] = sol;
+      const rorSmooth = Math.max(-40, Math.min(40, b));
+      const rorAccel = Math.max(-25, Math.min(25, 2 * d));
+      return {
+        btFit: +a.toFixed(2),
+        rorSmooth: +rorSmooth.toFixed(2),
+        rorAccel: +rorAccel.toFixed(2),
+      };
+    }
+
+    function computeRorAnalytics(points, events, forecast = null) {
+      const roastPts = (points || []).filter(p => p.t >= 0);
+      if (roastPts.length < 2) return null;
+      const firstPt = roastPts[0];
+      const lastPt = roastPts[roastPts.length - 1];
+      const evs = events || [];
+
+      const findEv = type => evs.find(e => e.type === type);
+      const ptAtEv = (ev) => {
+        if (!ev) return null;
+        const ip = interpolateAt(roastPts, ev.t);
+        return {
+          t: ev.t,
+          bt: ev.bt != null ? +Number(ev.bt).toFixed(2) : ip.bt,
+          ror: ev.ror != null ? +Number(ev.ror).toFixed(2) : (ip.ror || 0),
+        };
+      };
+      const segAvgRor = (pStart, pEnd) => {
+        if (!pStart || !pEnd) return null;
+        const dt = pEnd.t - pStart.t;
+        if (dt < 8) return null;
+        return +(((pEnd.bt - pStart.bt) / dt) * 60).toFixed(1);
+      };
+
+      // Locate TP (event or computed minimum in first 180s)
+      let tpPt = ptAtEv(findEv("TP"));
+      if (!tpPt) {
+        let minP = null;
+        for (const p of roastPts) {
+          if (p.t > 180) break;
+          if (!minP || p.bt < minP.bt) minP = p;
+        }
+        if (minP && lastPt.t > minP.t + 10) tpPt = minP;
+      }
+
+      const dePt = ptAtEv(findEv("DE"));
+      const fcPt = ptAtEv(findEv("FC"));
+      const mark200Pt = ptAtEv(findEv("MARK200"));
+      const dropPt = ptAtEv(findEv("DROP")) || lastPt;
+
+      // Peak RoR within first 4 minutes (post-TP)
+      let peakRorPt = ptAtEv(findEv("PEAK_ROR"));
+      if (!peakRorPt && tpPt) {
+        for (const p of roastPts) {
+          if (p.t >= Math.max(45, tpPt.t + 10) && p.t <= 240 && (p.ror || 0) > 0.5) {
+            if (!peakRorPt || p.ror > peakRorPt.ror) peakRorPt = p;
+          }
+        }
+      }
+
+      // 1) Phase-by-phase average RoR (°C/min)
+      const totalAvgRor = segAvgRor(tpPt || firstPt, dropPt);
+      const netTotalRor = segAvgRor(firstPt, dropPt);
+      const dryEnd = dePt || (tpPt && lastPt.t > tpPt.t + 10 ? lastPt : null);
+      const dryAvgRor = segAvgRor(tpPt, dryEnd);
+      const maillardEnd = fcPt || (dePt && lastPt.t > dePt.t + 10 ? lastPt : null);
+      const maillardAvgRor = segAvgRor(dePt, maillardEnd);
+      const devAvgRor = segAvgRor(fcPt, dropPt);
+
+      // 2) Special-segment RoR & decay rates
+      // Peak RoR -> DE (or current post-peak) decay rate (°C/min²)
+      let peakToDeDecay = null;
+      let peakToDeAvg = null;
+      const decayEnd = dePt && peakRorPt && dePt.t > peakRorPt.t + 15
+        ? dePt
+        : (peakRorPt && lastPt.t > peakRorPt.t + 20 ? lastPt : null);
+      if (peakRorPt && decayEnd) {
+        const dtMin = (decayEnd.t - peakRorPt.t) / 60;
+        if (dtMin >= 0.25) {
+          peakToDeDecay = +(((decayEnd.ror - peakRorPt.ror) / dtMin)).toFixed(2);
+          peakToDeAvg = segAvgRor(peakRorPt, decayEnd);
+        }
+      }
+
+      // 1C -> 200°C and 200°C -> Drop special finishing segments
+      const fcTo200Ror = fcPt && mark200Pt && mark200Pt.t > fcPt.t + 5 ? segAvgRor(fcPt, mark200Pt) : null;
+      const post200Ror = mark200Pt && dropPt.t > mark200Pt.t + 5 ? segAvgRor(mark200Pt, dropPt) : null;
+
+      // 3) Minute-by-Minute RoR buckets
+      const minutes = [];
+      const totalMins = Math.ceil(lastPt.t / 60);
+      let prevMinRor = null;
+      for (let m = 1; m <= totalMins; m++) {
+        const t0 = (m - 1) * 60;
+        const t1 = Math.min(m * 60, lastPt.t);
+        if (t1 - t0 < 15) continue;
+        const p0 = interpolateAt(roastPts, t0);
+        const p1 = interpolateAt(roastPts, t1);
+        const avgRor = +(((p1.bt - p0.bt) / (t1 - t0)) * 60).toFixed(1);
+        const deltaRor = (prevMinRor != null && m >= 3 && prevMinRor > 0) ? +(avgRor - prevMinRor).toFixed(1) : null;
+        minutes.push({
+          min: m,
+          label: `${m - 1}~${m}m`,
+          avgRor,
+          deltaRor,
+          partial: t1 < m * 60,
+        });
+        prevMinRor = avgRor;
+      }
+
+      // 4) Weighted Quadratic Derivative + Damped Thermal-Inertia Forecast (+30s / +60s / +90s)
+      const quad = fitWeightedQuadraticBT(roastPts, 45);
+      const ror0 = quad ? quad.rorSmooth : (lastPt.ror || 0);
+      const accel = quad ? quad.rorAccel : 0;
+      const dampK = 0.55; // thermal-inertia damping constant (1/min)
+      const projRorAt = (dtSec) => {
+        const dtMin = dtSec / 60;
+        const damped = ror0 + accel * ((1 - Math.exp(-dampK * dtMin)) / dampK);
+        // Blend with Path-Integral thermal forecast slope if available
+        let blended = damped;
+        if (forecast && Array.isArray(forecast.center) && forecast.center.length >= 10) {
+          const targetT = lastPt.t + dtSec;
+          const pA = interpolateAt(forecast.center, Math.max(lastPt.t, targetT - 10));
+          const pB = interpolateAt(forecast.center, Math.min(forecast.center[forecast.center.length - 1].t, targetT + 10));
+          const dtF = pB.t - pA.t;
+          if (dtF >= 5) {
+            const piRor = ((pB.bt - pA.bt) / dtF) * 60;
+            blended = damped * 0.58 + piRor * 0.42;
+          }
+        }
+        return +Math.max(-5, Math.min(30, blended)).toFixed(1);
+      };
+
+      const ror30 = roastPts.length >= 12 ? projRorAt(30) : null;
+      const ror60 = roastPts.length >= 12 ? projRorAt(60) : null;
+      const ror90 = roastPts.length >= 12 ? projRorAt(90) : null;
+
+      const recentCurve = roastPts
+        .filter(p => p.t >= lastPt.t - 60)
+        .filter((_, idx, arr) => idx % Math.max(1, Math.floor(arr.length / 24)) === 0 || idx === arr.length - 1)
+        .map(p => ({ t: p.t, ror: +(p.ror || 0).toFixed(2) }));
+      const predCurve = ror30 != null
+        ? [0, 15, 30, 45, 60, 75, 90].map(dt => ({ t: lastPt.t + dt, ror: dt === 0 ? +ror0.toFixed(2) : projRorAt(dt) }))
+        : [];
+
+      // 5) Declining-RoR Smoothness Score (0..100) & Linear R² post-Peak-RoR
+      let smoothScore = null;
+      let r2 = null;
+      if (peakRorPt && lastPt.t >= peakRorPt.t + 30) {
+        const post = roastPts.filter(p => p.t >= peakRorPt.t && p.t <= dropPt.t);
+        if (post.length >= 10) {
+          const n = post.length;
+          let mt = 0, mr = 0;
+          for (const p of post) { mt += p.t; mr += (p.ror || 0); }
+          mt /= n; mr /= n;
+          let sxx = 0, syy = 0, sxy = 0;
+          for (const p of post) {
+            const dt = p.t - mt, dr = (p.ror || 0) - mr;
+            sxx += dt * dt; syy += dr * dr; sxy += dt * dr;
+          }
+          const slope = sxx > 0 ? sxy / sxx : 0;
+          const rawR2 = (sxx > 0 && syy > 1e-6) ? Math.min(1, (sxy * sxy) / (sxx * syy)) : 0;
+          r2 = +rawR2.toFixed(2);
+
+          // Monotonic decline check on 10s stride
+          let steps = 0, goodSteps = 0, flicks = 0, crashes = 0;
+          for (let tCheck = peakRorPt.t + 10; tCheck <= dropPt.t; tCheck += 10) {
+            const rPrev = interpolateAt(post, tCheck - 10).ror || 0;
+            const rCur = interpolateAt(post, tCheck).ror || 0;
+            const diff = rCur - rPrev;
+            steps++;
+            if (diff <= 0.35 && diff >= -2.5) goodSteps++;
+            if (diff > 0.7) flicks++;
+            if (diff < -3.0) crashes++;
+          }
+          const monoRatio = steps > 0 ? goodSteps / steps : 0;
+          const declineBonus = slope < 0 ? 1 : 0.45;
+          const penalty = flicks * 7 + crashes * 8;
+          smoothScore = Math.max(0, Math.min(100, Math.round((52 * rawR2 + 48 * monoRatio) * declineBonus - penalty)));
+        }
+      }
+
+      // 6) Plain-Korean Live Trend State
+      let trendLabel = "대기 중";
+      let trendTone = "muted"; // muted | good | warn | danger | cool
+      if (lastPt.t < 45 || ror0 <= 0.2) {
+        trendLabel = "📉 투입 급강하 / TP 구간";
+        trendTone = "cool";
+      } else if ((!peakRorPt || lastPt.t < 150) && accel >= 0.8) {
+        trendLabel = "📈 초기 열량 가속 (Peak 탐색)";
+        trendTone = "warn";
+      } else if (accel <= -3.0) {
+        trendLabel = "🔵 Crash(급락) 경고";
+        trendTone = "cool";
+      } else if (accel >= 0.8) {
+        trendLabel = "🔴 Flick(반등) 경고";
+        trendTone = "danger";
+      } else if (accel > -0.35) {
+        trendLabel = "🟡 감속 둔화 / 평탄화";
+        trendTone = "warn";
+      } else {
+        trendLabel = "🟢 안정적 완만 감쇠";
+        trendTone = "good";
+      }
+
+      return {
+        totalAvgRor, netTotalRor, dryAvgRor, maillardAvgRor, devAvgRor,
+        peakRorPt, peakToDeDecay, peakToDeAvg, fcTo200Ror, post200Ror,
+        deDone: Boolean(dePt), fcDone: Boolean(fcPt), mark200Done: Boolean(mark200Pt),
+        minutes,
+        rorSmooth: +ror0.toFixed(1),
+        rorAccel: +accel.toFixed(2),
+        ror30, ror60, ror90,
+        recentCurve, predCurve,
+        smoothScore, r2,
+        trendLabel, trendTone,
+      };
+    }
+
+    function buildRorSparklineSvg(recentCurve, predCurve) {
+      if (!recentCurve || recentCurve.length < 2) {
+        return `<span class="text-[10px] text-[var(--muted-foreground)]">데이터 수집 중...</span>`;
+      }
+      const all = [...recentCurve, ...(predCurve || [])];
+      const tMin = all[0].t;
+      const tMax = Math.max(tMin + 30, all[all.length - 1].t);
+      let rMin = Math.min(0, ...all.map(p => p.ror));
+      let rMax = Math.max(15, ...all.map(p => p.ror + 2));
+      if (rMax - rMin < 5) rMax = rMin + 5;
+
+      const W = 260, H = 36, padX = 6, padY = 4;
+      const x = t => +(padX + ((t - tMin) / Math.max(1, tMax - tMin)) * (W - padX * 2)).toFixed(1);
+      const y = r => +(H - padY - ((r - rMin) / Math.max(1, rMax - rMin)) * (H - padY * 2)).toFixed(1);
+
+      const toPath = arr => arr.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.t)},${y(p.ror)}`).join(" ");
+      const nowPt = recentCurve[recentCurve.length - 1];
+      const yZero = y(0);
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="w-full h-full">
+          <line x1="${padX}" y1="${yZero}" x2="${W - padX}" y2="${yZero}" stroke="var(--border)" stroke-width="1" stroke-dasharray="2,2" />
+          <line x1="${x(nowPt.t)}" y1="2" x2="${x(nowPt.t)}" y2="${H - 2}" stroke="var(--border)" stroke-width="1" />
+          <path d="${toPath(recentCurve)}" fill="none" stroke="var(--chart-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          ${predCurve && predCurve.length >= 2 ? `<path d="${toPath(predCurve)}" fill="none" stroke="#0891b2" stroke-width="2" stroke-dasharray="4,3" stroke-linecap="round" />` : ""}
+          <circle cx="${x(nowPt.t)}" cy="${y(nowPt.ror)}" r="3" fill="var(--chart-3)" stroke="var(--card)" stroke-width="1.2" />
+        </svg>`;
+    }
+
+    function renderRorAnalyticsDashboard(points, events, forecast) {
+      const phaseGrid = document.getElementById("rorPhaseGrid");
+      const fcGrid = document.getElementById("rorForecastGrid");
+      const sparkWrap = document.getElementById("rorForecastSparkWrap");
+      const minStrip = document.getElementById("rorMinuteStrip");
+      const trendBadge = document.getElementById("rorTrendBadge");
+      const smoothPill = document.getElementById("rorSmoothPill");
+      const derivEl = document.getElementById("rorDerivReadout");
+      if (!phaseGrid || !fcGrid) return;
+
+      const a = (live.mode === "recording" || live.mode === "dropped")
+        ? computeRorAnalytics(points, events, forecast)
+        : null;
+
+      if (!a) {
+        if (trendBadge) {
+          trendBadge.textContent = live.mode === "monitor" ? "예열 수집 중" : "대기 중";
+          trendBadge.className = "text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] font-semibold";
+        }
+        if (smoothPill) smoothPill.textContent = "감쇠 안정도 -";
+        if (derivEl) derivEl.textContent = "dBT/dt - · d²BT/dt² -";
+        const placeholders = [
+          ["총 평균 RoR", "TP → 배출", "-"],
+          ["건조 평균", "TP → DE", "-"],
+          ["마이야르 평균", "DE → 1C", "-"],
+          ["디벨롭 평균", "1C → 배출", "-"],
+          ["특별: 피크 감쇠", "Peak → DE", "-"],
+          ["특별: 후반 200°C", "1C→200° / 200°↑", "-"],
+        ];
+        phaseGrid.innerHTML = placeholders.map(([k, sub, v]) => `
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="flex items-center justify-between gap-1 text-[10px] text-[var(--muted-foreground)]"><span>${k}</span><span>${sub}</span></div>
+            <div class="font-mono font-bold text-sm tabular-nums mt-0.5 text-[var(--muted-foreground)]">${v}</div>
+          </div>`).join("");
+        fcGrid.innerHTML = ["+30초 예상", "+60초 예상", "+90초 예상"].map(lbl => `
+          <div class="px-1.5 py-1 rounded bg-[var(--card)] border border-[var(--border)]">
+            <div class="text-[10px] text-[var(--muted-foreground)]">${lbl}</div>
+            <div class="font-mono font-bold text-xs tabular-nums text-[var(--muted-foreground)]">-</div>
+          </div>`).join("");
+        if (sparkWrap) sparkWrap.innerHTML = `<span class="text-[10px] text-[var(--muted-foreground)]">기록을 시작하면 최근 60초 실측(황색) + 90초 예상(청록 점선) RoR 곡선이 표시됩니다</span>`;
+        if (minStrip) minStrip.innerHTML = `<span class="text-[var(--muted-foreground)] font-semibold mr-1">분당 RoR:</span><span class="text-[var(--muted-foreground)]">기록 시작 후 1분 단위 ΔBT 및 전분 대비 변화율이 자동 계산됩니다</span>`;
+        return;
+      }
+
+      const toneCls = {
+        good: "bg-[var(--success)]/15 text-[var(--success)] border border-[var(--success)]/40",
+        warn: "bg-[var(--warning)]/15 text-[var(--warning)] border border-[var(--warning)]/40",
+        danger: "bg-[var(--error)]/15 text-[var(--error)] border border-[var(--error)]/40",
+        cool: "bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/40",
+        muted: "bg-[var(--secondary)] text-[var(--muted-foreground)]",
+      }[a.trendTone] || "bg-[var(--secondary)] text-[var(--muted-foreground)]";
+
+      if (trendBadge) {
+        trendBadge.textContent = a.trendLabel;
+        trendBadge.className = `text-[11px] px-2 py-0.5 rounded-full font-bold ${toneCls}`;
+      }
+      if (smoothPill) {
+        smoothPill.textContent = a.smoothScore != null
+          ? `감쇠 안정도 ${a.smoothScore}점 (R² ${a.r2})`
+          : "감쇠 안정도 계산 중";
+      }
+      if (derivEl) {
+        const sign = a.rorAccel >= 0 ? "+" : "";
+        derivEl.innerHTML = `<span style="color:var(--chart-3)">dBT/dt ${a.rorSmooth}</span> · <span style="color:${a.rorAccel >= 0.8 ? "var(--error)" : a.rorAccel <= -3.0 ? "var(--chart-2)" : "var(--foreground)"}">d² ${sign}${a.rorAccel}/m²</span>`;
+      }
+
+      const fmtVal = v => v != null ? `${v.toFixed(1)}°/m` : "-";
+      const spec200Val = (a.fcTo200Ror != null || a.post200Ror != null)
+        ? `${a.fcTo200Ror != null ? a.fcTo200Ror.toFixed(1) : "-"} / ${a.post200Ror != null ? a.post200Ror.toFixed(1) : "-"}`
+        : "-";
+      const cards = [
+        ["총 평균 RoR", a.netTotalRor != null ? `순 ${a.netTotalRor}°/m` : "TP→현재", fmtVal(a.totalAvgRor), "var(--chart-3)"],
+        ["건조 평균", a.deDone ? "TP→DE 확정" : "TP→현재", fmtVal(a.dryAvgRor), "var(--foreground)"],
+        ["마이야르 평균", a.fcDone ? "DE→1C 확정" : (a.deDone ? "DE→현재" : "DE 대기"), fmtVal(a.maillardAvgRor), "var(--foreground)"],
+        ["디벨롭 평균", a.fcDone ? "1C→현재" : "1C 대기", fmtVal(a.devAvgRor), "var(--chart-1)"],
+        ["특별: 피크 감쇠", a.peakRorPt ? `Peak Δ${a.peakRorPt.ror}` : "Peak 대기", a.peakToDeDecay != null ? `${a.peakToDeDecay > 0 ? "+" : ""}${a.peakToDeDecay}/m²` : "-", "#0891b2"],
+        ["특별: 200°C 전후", "1C→200 / 200↑", spec200Val, "#9333ea"],
+      ];
+      phaseGrid.innerHTML = cards.map(([title, sub, val, col]) => `
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-1 text-[10px] text-[var(--muted-foreground)]">
+            <span class="font-semibold truncate">${title}</span>
+            <span class="font-mono tabular-nums truncate">${sub}</span>
+          </div>
+          <div class="font-mono font-extrabold text-sm tabular-nums mt-0.5" style="color: ${val === "-" ? "var(--muted-foreground)" : col}">${val}</div>
+        </div>`).join("");
+
+      const fcItems = [
+        ["+30초 예상", a.ror30],
+        ["+60초 예상", a.ror60],
+        ["+90초 예상", a.ror90],
+      ];
+      fcGrid.innerHTML = fcItems.map(([lbl, val]) => {
+        const diff = val != null ? +(val - a.rorSmooth).toFixed(1) : null;
+        const diffStr = diff != null ? ` (${diff >= 0 ? "+" : ""}${diff})` : "";
+        return `
+          <div class="px-1.5 py-1 rounded bg-[var(--card)] border border-[var(--border)]">
+            <div class="text-[10px] text-[var(--muted-foreground)]">${lbl}</div>
+            <div class="font-mono font-extrabold text-xs tabular-nums" style="color: #0891b2">${val != null ? `${val.toFixed(1)}` : "-"}<span class="text-[10px] font-normal text-[var(--muted-foreground)]">${diffStr}</span></div>
+          </div>`;
+      }).join("");
+
+      if (sparkWrap) {
+        sparkWrap.innerHTML = buildRorSparklineSvg(a.recentCurve, a.predCurve);
+      }
+
+      if (minStrip) {
+        if (!a.minutes.length) {
+          minStrip.innerHTML = `<span class="text-[var(--muted-foreground)] font-semibold mr-1">분당 RoR:</span><span class="text-[var(--muted-foreground)]">15초 이상 경과 시 분당 변화율이 표시됩니다</span>`;
+        } else {
+          minStrip.innerHTML = `<span class="text-[var(--muted-foreground)] font-semibold mr-1 shrink-0">분당 RoR:</span>` + a.minutes.map(m => {
+            let borderCol = "var(--border)";
+            let deltaHtml = "";
+            if (m.deltaRor != null) {
+              const s = m.deltaRor >= 0 ? "+" : "";
+              const dCol = m.deltaRor > 0.6 ? "var(--error)" : m.deltaRor < -3.5 ? "var(--chart-2)" : "var(--muted-foreground)";
+              if (m.deltaRor > 0.6) borderCol = "var(--error)";
+              else if (m.deltaRor < -3.5) borderCol = "var(--chart-2)";
+              deltaHtml = ` <span style="color:${dCol}">(${s}${m.deltaRor})</span>`;
+            }
+            return `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--background)] border font-mono text-[10px] tabular-nums" style="border-color:${borderCol}"><span class="text-[var(--muted-foreground)] mr-1">${m.min}m${m.partial ? "*" : ""}</span><strong>${m.avgRor > 0 ? "+" : ""}${m.avgRor}</strong>${deltaHtml}</span>`;
+          }).join("");
+        }
+      }
+    }
+
+    function renderBatchDetailRorAnalytics(b) {
+      const box = document.getElementById("detailRorAnalytics");
+      if (!box) return;
+      const a = computeRorAnalytics(b.points, b.events, null);
+      if (!a) { box.innerHTML = ""; return; }
+      const fmtV = v => v != null ? `${v.toFixed(1)}°/m` : "-";
+      const cells = [
+        ["총 평균 RoR (TP→배출)", fmtV(a.totalAvgRor)],
+        ["건조 RoR (TP→DE)", fmtV(a.dryAvgRor)],
+        ["마이야르 RoR (DE→1C)", fmtV(a.maillardAvgRor)],
+        ["디벨롭 RoR (1C→배출)", fmtV(a.devAvgRor)],
+        ["피크 감쇠율 (Peak→DE)", a.peakToDeDecay != null ? `${a.peakToDeDecay > 0 ? "+" : ""}${a.peakToDeDecay}/m²` : "-"],
+        ["감쇠 안정도 (R²)", a.smoothScore != null ? `${a.smoothScore}점 (${a.r2})` : "-"],
+      ];
+      box.innerHTML = `
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-[11px]">📊 구간별 &amp; 분당 RoR 미분 분석</span>
+            ${a.fcTo200Ror != null || a.post200Ror != null ? `<span class="font-mono text-[11px] text-[var(--muted-foreground)] tabular-nums">1C→200°: ${fmtV(a.fcTo200Ror)} · 200°↑: ${fmtV(a.post200Ror)}</span>` : ""}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+            ${cells.map(([k, v]) => `<div class="px-2 py-1.5 rounded bg-[var(--card)] border border-[var(--border)]"><div class="text-[10px] text-[var(--muted-foreground)] truncate">${k}</div><div class="font-mono font-bold tabular-nums mt-0.5">${v}</div></div>`).join("")}
+          </div>
+          <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-[var(--border)]/60">
+            <span class="text-[10px] text-[var(--muted-foreground)] font-semibold mr-1">분당 RoR:</span>
+            ${a.minutes.map(m => `<span class="px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono text-[10px] tabular-nums">${m.min}m <strong>${m.avgRor > 0 ? "+" : ""}${m.avgRor}</strong>${m.deltaRor != null ? ` (${m.deltaRor >= 0 ? "+" : ""}${m.deltaRor})` : ""}</span>`).join("")}
+          </div>
+        </div>`;
+    }
+
     // ==================== SMART SYSTEM ALARM ENGINE (OS NOTIF · TTS · MAC BRIDGE · PRE-ALERT) ====================
     const ALARM_STORAGE_KEY = "roast_cockpit_alarms_v2";
     const ALARM_LEGACY_KEY = "roast_cockpit_alarms_v1";
@@ -3996,6 +4486,7 @@
       evaluateAlarms(lastPt, metrics, forecast, ghostLeadDiff, ghost);
 
       renderMilestoneBoard();
+      renderRorAnalyticsDashboard(activePts, live.events, forecast);
       document.getElementById("btnChargeDrop").textContent = live.mode === "recording" ? "배출 (Space)" : "투입 / 기록 (Space)";
       drawRoastChart("liveChart", activePts, live.events, ghost ? ghost.points : null, live.hoverX, forecast);
     }
@@ -4023,6 +4514,7 @@
     function buildBatchMarkdown(b) {
       const m = b.metrics;
       const post1c = getPost1cInfo(b);
+      const rorA = computeRorAnalytics(b.points, b.events, null);
       const machineParts = formatMachineStartParts(b.env);
       const envOnlyParts = [];
       if (b.env?.weather) envOnlyParts.push(b.env.weather);
@@ -4036,6 +4528,15 @@
       const memoLines = [];
       if (b.env?.pre_memo) memoLines.push(`- 투입 전 메모: ${b.env.pre_memo}`);
       if (b.roast_notes) memoLines.push(`- 배출 후 메모: ${b.roast_notes}`);
+      const fmtR = v => v != null ? `${v.toFixed(1)} °C/m` : "-";
+      const rorSection = rorA ? [
+        ``,
+        `## 구간별 & 분당 RoR 미분 분석`,
+        `| 총 평균(TP→배출) | 건조(TP→DE) | 마이야르(DE→1C) | 디벨롭(1C→배출) | 피크 감쇠율 | 감쇠 안정도 |`,
+        `|---|---|---|---|---|---|`,
+        `| ${fmtR(rorA.totalAvgRor)} | ${fmtR(rorA.dryAvgRor)} | ${fmtR(rorA.maillardAvgRor)} | ${fmtR(rorA.devAvgRor)} | ${rorA.peakToDeDecay != null ? `${rorA.peakToDeDecay}/m²` : "-"} | ${rorA.smoothScore != null ? `${rorA.smoothScore}점 (R² ${rorA.r2})` : "-"} |`,
+        ...(rorA.minutes.length ? [`- **분당 RoR**: ${rorA.minutes.map(x => `${x.min}m \`${x.avgRor > 0 ? "+" : ""}${x.avgRor}\``).join(" · ")}`] : []),
+      ] : [];
       return [
         `# ${b.roast_date} ${b.bean_name} (${b.batch_code})`,
         ``,
@@ -4054,6 +4555,7 @@
         `| 구간 비율 | 건조 ${m.drying_pct}% : 마이야르 ${m.maillard_pct}% : 디벨롭 ${m.dtr}% |`,
         `| 제조원가 / 마진율 | **${cost.roastedCostPerKg.toLocaleString()}원/kg** (마진 ${cost.marginPct}%) |`,
         `| 자동 진단 | ${m.diagnosis} |`,
+        ...rorSection,
         ``,
         `## 이벤트 로그`,
         `| 시간 | 유형 | 내용 | BT (°C) | ET (°C) | RoR | 가스 | 댐퍼 |`,
@@ -4545,6 +5047,7 @@
         </div>
       `).join("");
       drawRoastChart("detailChart", b.points, b.events, null);
+      renderBatchDetailRorAnalytics(b);
       document.getElementById("detailEventsTable").innerHTML = `
         <table class="w-full text-xs border-collapse">
           <thead>
@@ -5598,6 +6101,14 @@
         if (e.key === "Enter") { e.preventDefault(); saveCurrentAsRoastPreset(); }
       });
       document.getElementById("btnDeleteRoastPreset")?.addEventListener("click", deleteSelectedRoastPreset);
+      const btnRorDash = document.getElementById("btnToggleRorDash");
+      const rorBody = document.getElementById("rorAnalyticsBody");
+      if (btnRorDash && rorBody) {
+        btnRorDash.addEventListener("click", () => {
+          const hidden = rorBody.classList.toggle("hidden");
+          btnRorDash.textContent = hidden ? "펼치기" : "접기";
+        });
+      }
 
       if (btnEnv && envDrawer) {
         btnEnv.addEventListener("click", () => {
