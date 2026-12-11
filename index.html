@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.5.8</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.6</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -378,11 +378,14 @@
         </div>
       </div>
 
-      <!-- Batch Input Info (Always-Visible Core: Bean Name, Weight) + Optional Env/Weather/Memo & Sensor Strip -->
+      <!-- Batch Input Info (Always-Visible Core: Bean Name, Weight) + Start Presets, Machine Setup & Env Strip -->
       <div class="rc-hide-focus bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 space-y-2 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="font-bold text-[11px] text-[var(--foreground)]">투입 정보</span>
+            <select id="selectRoastPreset" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-[var(--background)] border border-[var(--primary)]/50 text-[var(--foreground)] max-w-[230px]" title="로스팅 시작 프리셋을 1클릭으로 불러옵니다 (투입중량 · 예열 · 초기 가스/댐퍼 · 강제배기 · 드럼 RPM 등)">
+              <option value="">⚡ 프리셋 선택...</option>
+            </select>
             <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden">
               <button id="btnSourceSim" type="button" class="px-2 py-0.5 text-[11px] font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">🧪 시뮬</button>
               <button id="btnSourceWS" type="button" class="px-2 py-0.5 text-[11px] font-semibold bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]">🔌 Phidget 1048</button>
@@ -396,8 +399,8 @@
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
             <span id="bridgeRawChannels" class="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">CH0: - · CH1: -</span>
-            <button id="btnToggleEnvDrawer" type="button" class="text-[11px] px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold" title="실내 기온 · 습도 · 기상 상태 · 생두 수분/밀도 · 투입 전 메모 등 추가 옵션 입력">
-              🌤️ 환경·추가정보
+            <button id="btnToggleEnvDrawer" type="button" class="text-[11px] px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold" title="시작 프리셋 · 초기 가스/댐퍼 · 강제배기 · 드럼 RPM · 기온/습도/기상 · 투입 메모 설정">
+              ⚡ 프리셋 · 환경·머신
             </button>
             <button id="btnToggleBridgeSettings" type="button" class="text-[11px] px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">
               ⚙️ 채널/보정
@@ -429,9 +432,57 @@
           </label>
         </div>
 
-        <!-- Collapsible Optional Environment, Weather, Green Bean Specs, Auto-Mark Thresholds & Pre-Roast Memo -->
-        <div id="batchEnvDrawer" class="hidden pt-2 border-t border-dashed border-[var(--border)] space-y-2">
-          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 items-end">
+        <!-- Collapsible Start Presets + Initial Machine Setup (Gas/Damper/Exhaust/RPM) + Environment & Memo -->
+        <div id="batchEnvDrawer" class="hidden pt-2 border-t border-dashed border-[var(--border)] space-y-2.5">
+          <!-- Band 1: Preset Manager -->
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-bold text-[var(--foreground)]">⚡ 시작 프리셋</span>
+                <div id="roastPresetChips" class="flex items-center gap-1 flex-wrap"></div>
+              </div>
+              <label class="inline-flex items-center gap-1 text-[11px] text-[var(--muted-foreground)] cursor-pointer">
+                <input id="chkPresetApplyBean" type="checkbox" class="accent-[var(--primary)]">
+                <span>불러올 때 생두명도 변경</span>
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--border)]/60">
+              <input id="inputPresetName" type="text" placeholder="새 프리셋 이름 (예: 에티오피아 1.5kg 워시드, 블렌드 3kg)" class="flex-1 min-w-[180px] text-xs px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)]">
+              <button id="btnSaveRoastPreset" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">💾 현재 세팅 저장</button>
+              <button id="btnDeleteRoastPreset" type="button" class="text-[11px] px-2 py-1 rounded-md border border-[var(--border)] text-[var(--error)] hover:bg-[var(--secondary)] transition">삭제</button>
+            </div>
+          </div>
+
+          <!-- Band 2: Initial Machine Setup (투입 시작 시 머신 세팅값) -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 items-end">
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block font-medium">초기 가스 (눈금/%)</span>
+              <input id="inputInitGas" type="text" value="15가스" placeholder="예: 15가스, 13.5, 80%" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block font-medium">초기 댐퍼</span>
+              <input id="inputInitDamper" type="text" value="65%" placeholder="예: 50댐, 70댐, 60%" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block font-medium">강제배기 (팬)</span>
+              <input id="inputInitExhaust" type="text" placeholder="예: 50%, 60Hz, 3단" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block font-medium">드럼 회전수 (RPM)</span>
+              <input id="inputDrumRpm" type="number" step="1" min="20" max="120" placeholder="예: 55" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block">DE 자동 기준 (°C)</span>
+              <input id="inputDryTemp" type="number" min="140" max="175" step="1" value="160" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block">체크 자동 마킹 (°C)</span>
+              <input id="inputMark200Temp" type="number" min="175" max="230" step="1" value="200" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            </label>
+          </div>
+
+          <!-- Band 3: Environment, Weather, Green Bean Specs & Pre-Roast Memo -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 items-end">
             <label class="space-y-1">
               <span class="text-[11px] text-[var(--muted-foreground)] block">실내 기온 (°C)</span>
               <input id="inputAmbientTemp" type="number" step="0.5" min="-10" max="50" placeholder="예: 21.5" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
@@ -461,18 +512,10 @@
               <span class="text-[11px] text-[var(--muted-foreground)] block">생두 밀도 (g/L)</span>
               <input id="inputGreenDensity" type="number" step="5" min="400" max="950" placeholder="예: 710" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
             </label>
-            <label class="space-y-1">
-              <span class="text-[11px] text-[var(--muted-foreground)] block">DE 자동 기준 (°C)</span>
-              <input id="inputDryTemp" type="number" min="140" max="175" step="1" value="160" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
-            </label>
-            <label class="space-y-1">
-              <span class="text-[11px] text-[var(--muted-foreground)] block">체크 자동 마킹 (°C)</span>
-              <input id="inputMark200Temp" type="number" min="175" max="230" step="1" value="200" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
-            </label>
           </div>
           <label class="block space-y-1">
             <span class="text-[11px] text-[var(--muted-foreground)] block">기타 투입 메모 (옵션)</span>
-            <input id="inputPreRoastMemo" type="text" placeholder="예: 예열 25분 충분 · 1배치 · 워시드/내추럴 · 특이사항 메모" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <input id="inputPreRoastMemo" type="text" placeholder="예: 소킹 30초 후 풀가스 · 예열 25분 충분 · 1배치 · 특이사항" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
           </label>
         </div>
 
@@ -1259,6 +1302,123 @@
     }
 
     const ROAST_ENV_KEY = "roast_cockpit_env_v1";
+    const ROAST_PRESETS_KEY = "roast_cockpit_presets_v1";
+    let activePresetId = "";
+
+    const DEFAULT_ROAST_PRESETS = [
+      {
+        id: "preset-oz-1kg",
+        name: "1kg 라이트/워시드",
+        bean_name: "에티오피아 예가체프 G1",
+        charge_weight_g: 1000,
+        charge_temp_c: 158,
+        dry_temp_c: 160,
+        mark200_temp_c: 200,
+        init_gas: "15가스",
+        init_damper: "50댐",
+        exhaust: "50%",
+        drum_rpm: 55,
+        pre_memo: "투입 후 30초 안정화 · DE 160°C에서 댐퍼 70 전환",
+      },
+      {
+        id: "preset-oz-2kg",
+        name: "2kg 미디엄/싱글",
+        bean_name: "콜롬비아 수프리모",
+        charge_weight_g: 2000,
+        charge_temp_c: 185,
+        dry_temp_c: 160,
+        mark200_temp_c: 200,
+        init_gas: "풀가스",
+        init_damper: "60댐",
+        exhaust: "60%",
+        drum_rpm: 58,
+        pre_memo: "초반 화력 유지 · 1C 직전 12.5가스 하향",
+      },
+      {
+        id: "preset-oz-3kg",
+        name: "3kg 에스프레소/블렌드",
+        bean_name: "하우스 블렌드",
+        charge_weight_g: 3000,
+        charge_temp_c: 200,
+        dry_temp_c: 158,
+        mark200_temp_c: 200,
+        init_gas: "풀가스",
+        init_damper: "70댐",
+        exhaust: "70%",
+        drum_rpm: 60,
+        pre_memo: "충분한 예열(30분+) · 마이야르 후반 화력 점진 감속",
+      },
+    ];
+
+    function loadRoastPresets() {
+      try {
+        const raw = localStorage.getItem(ROAST_PRESETS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch (_) {}
+      return DEFAULT_ROAST_PRESETS.map(p => ({ ...p }));
+    }
+
+    let roastPresets = loadRoastPresets();
+
+    function saveRoastPresets() {
+      try { localStorage.setItem(ROAST_PRESETS_KEY, JSON.stringify(roastPresets)); } catch (_) {}
+    }
+
+    function parseGasInput(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return null;
+      const presetHit = DEFAULT_GAS_PRESETS.find(p => p.label.toLowerCase() === s.toLowerCase());
+      if (presetHit) return { pct: presetHit.level, label: presetHit.label };
+      if (/^off$/i.test(s)) return { pct: 0, label: "OFF" };
+      const num = parseFloat(s);
+      if (!isNaN(num) && num >= 0) {
+        if (num <= 25 && !s.includes("%")) {
+          return { pct: Math.max(0, Math.min(100, Math.round((num / 18) * 100))), label: s };
+        }
+        const pct = Math.max(0, Math.min(100, Math.round(num)));
+        return { pct, label: `${pct}%` };
+      }
+      return { pct: live.gasPct, label: s };
+    }
+
+    function parseDamperInput(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return null;
+      const presetHit = DEFAULT_DAMPER_PRESETS.find(p => p.label.toLowerCase() === s.toLowerCase());
+      if (presetHit) return { pct: presetHit.level, label: presetHit.label };
+      const num = parseFloat(s);
+      if (!isNaN(num) && num >= 0) {
+        const pct = Math.max(0, Math.min(100, Math.round(num)));
+        const label = s.includes("%") || s.includes("댐") ? s : `${s}댐`;
+        return { pct, label };
+      }
+      return { pct: live.damperPct, label: s };
+    }
+
+    function applyInitMachineToLive() {
+      if (typeof live === "undefined" || live.mode === "recording") return;
+      const g = parseGasInput(document.getElementById("inputInitGas")?.value);
+      const d = parseDamperInput(document.getElementById("inputInitDamper")?.value);
+      if (g) {
+        live.gasPct = g.pct;
+        live.gasLabel = g.label;
+        if (typeof sensorCfg !== "undefined" && sensorCfg.source === "ws") {
+          sendBridgeCmd({ cmd: "mock_action", gasPct: live.gasPct });
+        }
+      }
+      if (d) {
+        live.damperPct = d.pct;
+        live.damperLabel = d.label;
+        if (typeof sensorCfg !== "undefined" && sensorCfg.source === "ws") {
+          sendBridgeCmd({ cmd: "mock_action", damperPct: live.damperPct });
+        }
+      }
+      if (typeof renderPresets === "function") renderPresets();
+      if (typeof renderLiveUI === "function") renderLiveUI();
+    }
 
     function readCurrentEnvInputs() {
       const numOrNull = id => {
@@ -1267,19 +1427,41 @@
         const n = parseFloat(raw);
         return isNaN(n) ? null : n;
       };
+      const strOrNull = id => (document.getElementById(id)?.value || "").trim() || null;
+      const activePreset = roastPresets.find(p => p.id === activePresetId);
+      const preset_name = activePreset ? activePreset.name : null;
+      const init_gas = strOrNull("inputInitGas");
+      const init_damper = strOrNull("inputInitDamper");
+      const exhaust = strOrNull("inputInitExhaust");
+      const drum_rpm = numOrNull("inputDrumRpm");
       const ambient_temp_c = numOrNull("inputAmbientTemp");
       const humidity_pct = numOrNull("inputAmbientHumidity");
-      const weather = (document.getElementById("selectWeather")?.value || "").trim() || null;
+      const weather = strOrNull("selectWeather");
       const green_moisture_pct = numOrNull("inputGreenMoisture");
       const green_density = numOrNull("inputGreenDensity");
-      const pre_memo = (document.getElementById("inputPreRoastMemo")?.value || "").trim() || null;
-      const hasAny = ambient_temp_c != null || humidity_pct != null || weather != null || green_moisture_pct != null || green_density != null || pre_memo != null;
-      return hasAny ? { ambient_temp_c, humidity_pct, weather, green_moisture_pct, green_density, pre_memo } : null;
+      const pre_memo = strOrNull("inputPreRoastMemo");
+      const hasAny = preset_name || init_gas || init_damper || exhaust || drum_rpm != null
+        || ambient_temp_c != null || humidity_pct != null || weather != null
+        || green_moisture_pct != null || green_density != null || pre_memo != null;
+      return hasAny
+        ? { preset_name, init_gas, init_damper, exhaust, drum_rpm, ambient_temp_c, humidity_pct, weather, green_moisture_pct, green_density, pre_memo }
+        : null;
+    }
+
+    function formatMachineStartParts(env) {
+      if (!env) return [];
+      const parts = [];
+      if (env.preset_name) parts.push(`⚡ ${env.preset_name}`);
+      if (env.init_gas) parts.push(`초기가스 ${env.init_gas}`);
+      if (env.init_damper) parts.push(`초기댐퍼 ${env.init_damper}`);
+      if (env.exhaust) parts.push(`강제배기 ${env.exhaust}`);
+      if (env.drum_rpm != null) parts.push(`드럼 ${env.drum_rpm}RPM`);
+      return parts;
     }
 
     function formatEnvParts(env) {
       if (!env) return [];
-      const parts = [];
+      const parts = [...formatMachineStartParts(env)];
       if (env.weather) parts.push(env.weather);
       if (env.ambient_temp_c != null) parts.push(`기온 ${env.ambient_temp_c}°C`);
       if (env.humidity_pct != null) parts.push(`습도 ${env.humidity_pct}%`);
@@ -1292,6 +1474,10 @@
       const env = readCurrentEnvInputs();
       try {
         localStorage.setItem(ROAST_ENV_KEY, JSON.stringify({
+          init_gas: env?.init_gas ?? "",
+          init_damper: env?.init_damper ?? "",
+          exhaust: env?.exhaust ?? "",
+          drum_rpm: env?.drum_rpm ?? "",
           ambient_temp_c: env?.ambient_temp_c ?? "",
           humidity_pct: env?.humidity_pct ?? "",
           weather: env?.weather ?? "",
@@ -1304,10 +1490,125 @@
         const raw = localStorage.getItem(ROAST_ENV_KEY);
         if (!raw) return;
         const saved = JSON.parse(raw);
+        if (saved.init_gas) document.getElementById("inputInitGas").value = saved.init_gas;
+        if (saved.init_damper) document.getElementById("inputInitDamper").value = saved.init_damper;
+        if (saved.exhaust) document.getElementById("inputInitExhaust").value = saved.exhaust;
+        if (saved.drum_rpm !== "" && saved.drum_rpm != null) document.getElementById("inputDrumRpm").value = saved.drum_rpm;
         if (saved.ambient_temp_c !== "" && saved.ambient_temp_c != null) document.getElementById("inputAmbientTemp").value = saved.ambient_temp_c;
         if (saved.humidity_pct !== "" && saved.humidity_pct != null) document.getElementById("inputAmbientHumidity").value = saved.humidity_pct;
         if (saved.weather) document.getElementById("selectWeather").value = saved.weather;
       } catch (_) {}
+    }
+
+    function renderRoastPresets() {
+      const sel = document.getElementById("selectRoastPreset");
+      const chips = document.getElementById("roastPresetChips");
+      if (sel) {
+        sel.innerHTML = `<option value="">⚡ 프리셋 선택...</option>` + roastPresets.map(p => {
+          const spec = [
+            p.charge_weight_g ? `${p.charge_weight_g}g` : null,
+            p.charge_temp_c ? `${p.charge_temp_c}°` : null,
+            p.init_gas ? `G:${p.init_gas}` : null,
+            p.init_damper ? `D:${p.init_damper}` : null,
+            p.exhaust ? `배기:${p.exhaust}` : null,
+            p.drum_rpm ? `${p.drum_rpm}RPM` : null,
+          ].filter(Boolean).join(" · ");
+          return `<option value="${escHtml(p.id)}" ${p.id === activePresetId ? "selected" : ""}>⚡ ${escHtml(p.name)} (${escHtml(spec)})</option>`;
+        }).join("");
+      }
+      if (chips) {
+        chips.innerHTML = roastPresets.map(p => {
+          const active = p.id === activePresetId;
+          return `<button type="button" data-preset-id="${escHtml(p.id)}" class="roast-preset-chip text-[11px] px-2 py-0.5 rounded-md border font-semibold transition ${active ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]" : "bg-[var(--card)] border-[var(--border)] hover:bg-[var(--secondary)]"}">${escHtml(p.name)}</button>`;
+        }).join("");
+      }
+    }
+
+    function applyRoastPreset(presetId) {
+      const p = roastPresets.find(x => x.id === presetId);
+      activePresetId = p ? p.id : "";
+      renderRoastPresets();
+      if (!p) return;
+
+      const applyBean = document.getElementById("chkPresetApplyBean")?.checked;
+      if (applyBean && p.bean_name) document.getElementById("inputBeanName").value = p.bean_name;
+      if (p.charge_weight_g) document.getElementById("inputChargeWeight").value = p.charge_weight_g;
+      if (p.charge_temp_c) document.getElementById("inputChargeTemp").value = p.charge_temp_c;
+      if (p.dry_temp_c) {
+        document.getElementById("inputDryTemp").value = p.dry_temp_c;
+        const lblDry = document.getElementById("lblDryTemp");
+        if (lblDry) lblDry.textContent = p.dry_temp_c;
+      }
+      if (p.mark200_temp_c) {
+        document.getElementById("inputMark200Temp").value = p.mark200_temp_c;
+        const lbl200 = document.getElementById("lblMark200Temp");
+        if (lbl200) lbl200.textContent = p.mark200_temp_c;
+      }
+      document.getElementById("inputInitGas").value = p.init_gas || "";
+      document.getElementById("inputInitDamper").value = p.init_damper || "";
+      document.getElementById("inputInitExhaust").value = p.exhaust || "";
+      document.getElementById("inputDrumRpm").value = p.drum_rpm ?? "";
+      if (p.pre_memo != null) document.getElementById("inputPreRoastMemo").value = p.pre_memo;
+      const nameInp = document.getElementById("inputPresetName");
+      if (nameInp) nameInp.value = p.name;
+
+      applyInitMachineToLive();
+      document.getElementById("inputChargeWeight").dispatchEvent(new Event("input"));
+      document.getElementById("inputInitExhaust").dispatchEvent(new Event("input"));
+      if (typeof renderMilestoneBoard === "function") renderMilestoneBoard();
+      showToast(`⚡ 프리셋 [${p.name}] 적용 완료 (${p.charge_weight_g}g · ${p.charge_temp_c}°C · G ${p.init_gas || "-"} · D ${p.init_damper || "-"})`);
+    }
+
+    function saveCurrentAsRoastPreset() {
+      const nameInp = document.getElementById("inputPresetName");
+      const name = (nameInp?.value || "").trim();
+      if (!name) {
+        showToast("저장할 프리셋 이름을 입력해 주세요.");
+        nameInp?.focus();
+        return;
+      }
+      const existing = roastPresets.find(p => p.name === name);
+      const entry = {
+        id: existing ? existing.id : ("preset-" + Date.now()),
+        name,
+        bean_name: (document.getElementById("inputBeanName")?.value || "").trim(),
+        charge_weight_g: parseFloat(document.getElementById("inputChargeWeight")?.value) || 1000,
+        charge_temp_c: parseFloat(document.getElementById("inputChargeTemp")?.value) || 158,
+        dry_temp_c: parseFloat(document.getElementById("inputDryTemp")?.value) || 160,
+        mark200_temp_c: parseFloat(document.getElementById("inputMark200Temp")?.value) || 200,
+        init_gas: (document.getElementById("inputInitGas")?.value || "").trim(),
+        init_damper: (document.getElementById("inputInitDamper")?.value || "").trim(),
+        exhaust: (document.getElementById("inputInitExhaust")?.value || "").trim(),
+        drum_rpm: (() => {
+          const v = parseFloat(document.getElementById("inputDrumRpm")?.value);
+          return isNaN(v) ? null : v;
+        })(),
+        pre_memo: (document.getElementById("inputPreRoastMemo")?.value || "").trim(),
+      };
+      if (existing) Object.assign(existing, entry);
+      else roastPresets.push(entry);
+      activePresetId = entry.id;
+      saveRoastPresets();
+      renderRoastPresets();
+      document.getElementById("inputInitExhaust").dispatchEvent(new Event("input"));
+      showToast(`💾 프리셋 [${name}] ${existing ? "업데이트" : "저장"} 완료!`);
+    }
+
+    function deleteSelectedRoastPreset() {
+      if (!activePresetId) {
+        showToast("삭제할 프리셋을 먼저 선택해 주세요.");
+        return;
+      }
+      const target = roastPresets.find(p => p.id === activePresetId);
+      if (!target) return;
+      roastPresets = roastPresets.filter(p => p.id !== activePresetId);
+      activePresetId = "";
+      saveRoastPresets();
+      renderRoastPresets();
+      const nameInp = document.getElementById("inputPresetName");
+      if (nameInp) nameInp.value = "";
+      document.getElementById("inputInitExhaust").dispatchEvent(new Event("input"));
+      showToast(`🗑️ 프리셋 [${target.name}] 삭제됨`);
     }
 
     function generateSampleMasterBatch() {
@@ -3722,7 +4023,13 @@
     function buildBatchMarkdown(b) {
       const m = b.metrics;
       const post1c = getPost1cInfo(b);
-      const envParts = formatEnvParts(b.env);
+      const machineParts = formatMachineStartParts(b.env);
+      const envOnlyParts = [];
+      if (b.env?.weather) envOnlyParts.push(b.env.weather);
+      if (b.env?.ambient_temp_c != null) envOnlyParts.push(`기온 ${b.env.ambient_temp_c}°C`);
+      if (b.env?.humidity_pct != null) envOnlyParts.push(`습도 ${b.env.humidity_pct}%`);
+      if (b.env?.green_moisture_pct != null) envOnlyParts.push(`수분 ${b.env.green_moisture_pct}%`);
+      if (b.env?.green_density != null) envOnlyParts.push(`밀도 ${b.env.green_density}g/L`);
       const defaultCost = parseInt(document.getElementById("reportDefaultCost")?.value, 10) || 17500;
       const sellPrice = parseInt(document.getElementById("reportSellPrice")?.value, 10) || 38000;
       const cost = getBatchCostRow(b, defaultCost, sellPrice);
@@ -3738,7 +4045,8 @@
         `|---|---|`,
         `| 고유 로그번호 | \`${b.batch_code}\` |`,
         `| 투입 / 배출 중량 | ${b.charge_weight_g}g → ${b.drop_weight_g || "-"}g (감량률 **${b.loss_rate_pct ?? "-"}%**) |`,
-        ...(envParts.length ? [`| 환경 / 생두 정보 | ${envParts.join(" · ")} |`] : []),
+        ...(machineParts.length ? [`| 시작 머신 세팅 | ${machineParts.join(" · ")} |`] : []),
+        ...(envOnlyParts.length ? [`| 환경 / 생두 정보 | ${envOnlyParts.join(" · ")} |`] : []),
         `| 총 로스팅 시간 | ${fmtMMSS(m.total_s)} |`,
         `| 배출 온도 (Drop BT) | ${m.drop_bt ?? "-"} °C |`,
         `| 1C 이후 온도 상승 | **${post1c.shortText}** ${post1c.rise != null ? `(${post1c.fcBt.toFixed(1)}°C → ${post1c.dropBt.toFixed(1)}°C)` : "(1C 미마킹)"} |`,
@@ -4353,7 +4661,7 @@
     function exportCostReportCSV() {
       const defaultCost = parseInt(document.getElementById("reportDefaultCost")?.value, 10) || 17500;
       const sellPrice = parseInt(document.getElementById("reportSellPrice")?.value, 10) || 38000;
-      const header = "일자,로그번호,원두명,투입kg,배출kg,감량률(%),생두단가(원/kg),원두제조원가(원/kg),마진율(%),DTR(%),1C이후상승(°C),AUC,QC총점,기온(°C),습도(%),기상,투입메모";
+      const header = "일자,로그번호,원두명,투입kg,배출kg,감량률(%),생두단가(원/kg),원두제조원가(원/kg),마진율(%),DTR(%),1C이후상승(°C),AUC,QC총점,프리셋,초기가스,초기댐퍼,강제배기,드럼RPM,기온(°C),습도(%),기상,투입메모";
       const rows = store.batches.map(b => {
         const r = getBatchCostRow(b, defaultCost, sellPrice);
         const p1c = getPost1cInfo(b);
@@ -4363,6 +4671,7 @@
           r.chargeKg.toFixed(3), r.dropKg.toFixed(3), r.lossPct.toFixed(2),
           r.greenCost, r.roastedCostPerKg, r.marginPct,
           b.metrics.dtr, p1c.rise != null ? p1c.rise.toFixed(1) : "", b.metrics.auc ?? "", b.qc ? b.qc.total.toFixed(2) : "",
+          q(b.env?.preset_name), q(b.env?.init_gas), q(b.env?.init_damper), q(b.env?.exhaust), b.env?.drum_rpm ?? "",
           b.env?.ambient_temp_c ?? "", b.env?.humidity_pct ?? "", q(b.env?.weather), q(b.env?.pre_memo),
         ].join(",");
       });
@@ -5229,6 +5538,8 @@
       const envPill = document.getElementById("envSummaryPill");
 
       loadEnvDefaults();
+      renderRoastPresets();
+      applyInitMachineToLive();
 
       const syncSetupSummary = () => {
         if (!summaryEl) return;
@@ -5258,14 +5569,35 @@
         saveEnvDefaults();
         if (live.mode === "dropped") updateFinishPreview();
       };
-      ["inputAmbientTemp", "inputAmbientHumidity", "selectWeather", "inputGreenMoisture", "inputGreenDensity", "inputPreRoastMemo"].forEach(id => {
+      ["inputInitGas", "inputInitDamper", "inputInitExhaust", "inputDrumRpm", "inputAmbientTemp", "inputAmbientHumidity", "selectWeather", "inputGreenMoisture", "inputGreenDensity", "inputPreRoastMemo"].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
           el.addEventListener("input", syncEnvSummary);
           el.addEventListener("change", syncEnvSummary);
         }
       });
+      ["inputInitGas", "inputInitDamper"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener("change", applyInitMachineToLive);
+          el.addEventListener("blur", applyInitMachineToLive);
+        }
+      });
       syncEnvSummary();
+
+      document.getElementById("selectRoastPreset")?.addEventListener("change", e => {
+        if (e.target.value) applyRoastPreset(e.target.value);
+        else { activePresetId = ""; renderRoastPresets(); syncEnvSummary(); }
+      });
+      document.getElementById("roastPresetChips")?.addEventListener("click", e => {
+        const chip = e.target.closest(".roast-preset-chip");
+        if (chip) applyRoastPreset(chip.dataset.presetId);
+      });
+      document.getElementById("btnSaveRoastPreset")?.addEventListener("click", saveCurrentAsRoastPreset);
+      document.getElementById("inputPresetName")?.addEventListener("keydown", e => {
+        if (e.key === "Enter") { e.preventDefault(); saveCurrentAsRoastPreset(); }
+      });
+      document.getElementById("btnDeleteRoastPreset")?.addEventListener("click", deleteSelectedRoastPreset);
 
       if (btnEnv && envDrawer) {
         btnEnv.addEventListener("click", () => {
