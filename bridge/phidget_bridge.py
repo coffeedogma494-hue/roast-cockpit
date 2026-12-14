@@ -21,19 +21,57 @@ import base64
 import hashlib
 import json
 import math
+import os
 import platform
 import random
+import re
 import signal
 import struct
 import sys
 import time
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-BRIDGE_VERSION = "1.1.0"
+BRIDGE_VERSION = "1.2.0"
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+MAX_WS_PAYLOAD_BYTES = 32 * 1024 * 1024  # 32 MB for full roast DB auto-sync
 
 TC_TYPE_NAMES = ("K", "J", "E", "T")
 MACOS_SYSTEM_SOUNDS = ("Glass", "Ping", "Submarine", "Sosumi", "Hero", "Basso", "Blow", "Funk", "Pop", "Purr", "Tink")
+
+
+def resolve_sync_dir(custom_dir: Optional[str] = None) -> Tuple[Path, str]:
+    """Resolve unattended auto-sync directory (prefers macOS iCloud Drive automatically)."""
+    raw = (custom_dir or os.environ.get("ROAST_SYNC_DIR") or "").strip()
+    if raw:
+        p = Path(raw).expanduser()
+        mode = "icloud" if "CloudDocs" in str(p) else "custom"
+        return p, mode
+
+    if platform.system() == "Darwin":
+        icloud_root = Path.home() / "Library" / "Mobile Documents" / "com~apple~CloudDocs"
+        if icloud_root.exists():
+            return icloud_root / "ROAST_COCKPIT_v2", "icloud"
+        return Path.home() / "Documents" / "ROAST_COCKPIT_v2", "local"
+
+    return Path.home() / "ROAST_COCKPIT_v2", "local"
+
+
+def sanitize_filename(name: str, fallback: str = "report.md") -> str:
+    """Strip path separators/traversal so client-supplied filenames stay strictly inside reports/."""
+    base = os.path.basename(str(name or "").strip())
+    base = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", base).strip(". ")
+    if not base or base in (".", ".."):
+        return fallback
+    return base[:160]
+
+
+def atomic_write_text(path: Path, text: str) -> None:
+    """Write UTF-8 text atomically via temp file + os.replace so iCloud never syncs partial writes."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_name(f".{path.name}.tmp.{os.getpid()}.{int(time.time() * 1000)}")
+    tmp_path.write_text(text, encoding="utf-8")
+    os.replace(tmp_path, path)
 
 
 # ==================== MINIMAL RFC 6455 WEBSOCKET SERVER ====================
@@ -102,7 +140,7 @@ class WSClient:
                 ext = await self.reader.readexactly(8)
                 length = struct.unpack("!Q", ext)[0]
 
-            if length > 1024 * 1024:
+            if length > MAX_WS_PAYLOAD_BYTES:
                 await self.send_close()
                 return None
 
@@ -445,13 +483,90 @@ class Phidget1048Backend(BaseSensorBackend):
 # ==================== BRIDGE SERVER ====================
 
 class RoastBridgeServer:
-    def __init__(self, backend: BaseSensorBackend, host: str, port: int, hz: float) -> None:
+    def __init__(
+        self,
+        backend: BaseSensorBackend,
+        host: str,
+        port: int,
+        hz: float,
+        sync_dir: Optional[str] = None,
+    ) -> None:
         self.backend = backend
         self.host = host
         self.port = port
         self.hz = max(0.5, min(10.0, hz))
+        self.sync_dir, self.sync_mode = resolve_sync_dir(sync_dir)
+        self.last_sync_ts: Optional[float] = None
+        self.last_sync_report: Optional[str] = None
+        self.last_sync_error: Optional[str] = None
         self.clients: Set[WSClient] = set()
         self._stop_event: Optional[asyncio.Event] = None
+
+    def sync_status(self) -> Dict[str, Any]:
+        return {
+            "enabled": True,
+            "mode": self.sync_mode,
+            "dir": str(self.sync_dir),
+            "lastSyncTs": self.last_sync_ts,
+            "lastReport": self.last_sync_report,
+            "lastError": self.last_sync_error,
+        }
+
+    def build_telemetry(self) -> Dict[str, Any]:
+        snap = self.backend.snapshot()
+        snap["sync"] = self.sync_status()
+        return snap
+
+    def _sync_save_blocking(
+        self,
+        db_text: Optional[str],
+        report_filename: Optional[str],
+        report_md: Optional[str],
+        ecount_csv: Optional[str],
+    ) -> List[str]:
+        written: List[str] = []
+        self.sync_dir.mkdir(parents=True, exist_ok=True)
+        reports_dir = self.sync_dir / "reports"
+        exports_dir = self.sync_dir / "exports"
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        exports_dir.mkdir(parents=True, exist_ok=True)
+
+        if db_text is not None:
+            db_path = self.sync_dir / "roast_cockpit_db.json"
+            if db_path.exists():
+                try:
+                    prev_path = self.sync_dir / "roast_cockpit_db.prev.json"
+                    atomic_write_text(prev_path, db_path.read_text(encoding="utf-8"))
+                except Exception:
+                    pass
+            atomic_write_text(db_path, db_text)
+            written.append("roast_cockpit_db.json")
+
+        if report_md is not None and report_filename:
+            safe_name = sanitize_filename(report_filename, fallback="roast_report.md")
+            if not safe_name.lower().endswith(".md"):
+                safe_name += ".md"
+            atomic_write_text(reports_dir / safe_name, report_md)
+            written.append(f"reports/{safe_name}")
+            self.last_sync_report = safe_name
+
+        if ecount_csv is not None:
+            atomic_write_text(exports_dir / "ecount_latest.csv", ecount_csv)
+            written.append("exports/ecount_latest.csv")
+
+        self.last_sync_ts = round(time.time(), 3)
+        self.last_sync_error = None
+        return written
+
+    def _sync_load_blocking(self) -> Tuple[bool, Optional[Dict[str, Any]], Optional[str]]:
+        db_path = self.sync_dir / "roast_cockpit_db.json"
+        if not db_path.exists():
+            return False, None, None
+        raw = db_path.read_text(encoding="utf-8")
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("batches"), list):
+            raise ValueError("roast_cockpit_db.json 형식이 올바르지 않습니다.")
+        return True, parsed, time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(db_path.stat().st_mtime))
 
     async def handle_connection(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer = str(writer.get_extra_info("peername"))
@@ -502,7 +617,8 @@ class RoastBridgeServer:
                     "python": platform.python_version(),
                     "path": path,
                     "clients": len(self.clients),
-                    "telemetry": self.backend.snapshot(),
+                    "sync": self.sync_status(),
+                    "telemetry": self.build_telemetry(),
                 },
                 ensure_ascii=False,
             ).encode("utf-8")
@@ -534,8 +650,8 @@ class RoastBridgeServer:
         print(f"[Bridge] PWA client connected: {peer} (total={len(self.clients)})", flush=True)
 
         try:
-            # Send immediate initial telemetry frame
-            await client.send_text(json.dumps(self.backend.snapshot(), ensure_ascii=False))
+            # Send immediate initial telemetry frame (includes sync capabilities)
+            await client.send_text(json.dumps(self.build_telemetry(), ensure_ascii=False))
             while not client.closed:
                 msg = await client.recv_message()
                 if msg is None:
@@ -599,6 +715,122 @@ class RoastBridgeServer:
                     ensure_ascii=False,
                 )
             )
+        elif cmd == "sync_save":
+            reason = str(data.get("reason") or "auto")[:40]
+            db_val = data.get("dbJson")
+            if isinstance(db_val, dict):
+                db_text: Optional[str] = json.dumps(db_val, ensure_ascii=False, indent=2)
+            elif isinstance(db_val, str):
+                db_text = db_val
+            else:
+                db_text = None
+            report_filename = data.get("reportFilename")
+            report_md = data.get("reportMd") if isinstance(data.get("reportMd"), str) else None
+            ecount_csv = data.get("ecountCsv") if isinstance(data.get("ecountCsv"), str) else None
+
+            loop = asyncio.get_running_loop()
+            try:
+                written = await loop.run_in_executor(
+                    None,
+                    self._sync_save_blocking,
+                    db_text,
+                    str(report_filename) if report_filename else None,
+                    report_md,
+                    ecount_csv,
+                )
+                print(
+                    f"[AutoSync] ({reason}) wrote {', '.join(written)} -> {self.sync_dir}",
+                    flush=True,
+                )
+                await client.send_text(
+                    json.dumps(
+                        {
+                            "type": "sync_ack",
+                            "ok": True,
+                            "reason": reason,
+                            "mode": self.sync_mode,
+                            "dir": str(self.sync_dir),
+                            "files": written,
+                            "ts": self.last_sync_ts,
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+            except Exception as exc:
+                self.last_sync_error = str(exc)
+                print(f"[AutoSync] ERROR ({reason}): {exc}", flush=True)
+                await client.send_text(
+                    json.dumps(
+                        {
+                            "type": "sync_ack",
+                            "ok": False,
+                            "reason": reason,
+                            "mode": self.sync_mode,
+                            "dir": str(self.sync_dir),
+                            "error": str(exc),
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+        elif cmd == "sync_load":
+            loop = asyncio.get_running_loop()
+            try:
+                exists, parsed, mtime = await loop.run_in_executor(None, self._sync_load_blocking)
+                await client.send_text(
+                    json.dumps(
+                        {
+                            "type": "sync_db",
+                            "ok": True,
+                            "exists": exists,
+                            "mode": self.sync_mode,
+                            "dir": str(self.sync_dir),
+                            "mtime": mtime,
+                            "db": parsed,
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+            except Exception as exc:
+                await client.send_text(
+                    json.dumps(
+                        {
+                            "type": "sync_db",
+                            "ok": False,
+                            "exists": False,
+                            "dir": str(self.sync_dir),
+                            "error": str(exc),
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+        elif cmd == "open_sync_folder":
+            opened = False
+            err_msg = None
+            try:
+                self.sync_dir.mkdir(parents=True, exist_ok=True)
+                if platform.system() == "Darwin":
+                    proc = await asyncio.create_subprocess_exec(
+                        "open", str(self.sync_dir),
+                        stdout=asyncio.subprocess.DEVNULL,
+                        stderr=asyncio.subprocess.DEVNULL,
+                    )
+                    asyncio.create_task(proc.wait())
+                    opened = True
+                else:
+                    err_msg = f"non-macos ({platform.system()})"
+            except Exception as exc:
+                err_msg = str(exc)
+            await client.send_text(
+                json.dumps(
+                    {
+                        "type": "open_folder_ack",
+                        "ok": opened,
+                        "dir": str(self.sync_dir),
+                        "error": err_msg,
+                    },
+                    ensure_ascii=False,
+                )
+            )
 
     async def _dispatch_system_alarm(self, title: str, message: str, sound: str, speak: bool) -> Tuple[bool, str]:
         """Fire native macOS Notification Center banner + system sound + optional speech (non-blocking)."""
@@ -653,7 +885,7 @@ class RoastBridgeServer:
         period = 1.0 / self.hz
         while not self._stop_event.is_set():
             if self.clients:
-                frame = json.dumps(self.backend.snapshot(), ensure_ascii=False)
+                frame = json.dumps(self.build_telemetry(), ensure_ascii=False)
                 dead: List[WSClient] = []
                 for client in list(self.clients):
                     try:
@@ -678,6 +910,7 @@ class RoastBridgeServer:
         print(f" Mode      : {self.backend.source_name.upper()} ({self.backend.device_label})", flush=True)
         print(f" WebSocket : ws://{self.host}:{self.port}", flush=True)
         print(f" Health    : http://{self.host}:{self.port}/health", flush=True)
+        print(f" AutoSync  : [{self.sync_mode.upper()}] {self.sync_dir}", flush=True)
         print(f" Settings  : channels={self.backend.channels}, tcType={self.backend.tc_type}, "
               f"dataRate={self.backend.data_rate_ms}ms, stream={self.hz}Hz", flush=True)
         print("============================================================", flush=True)
@@ -727,6 +960,7 @@ def main() -> int:
     parser.add_argument("--tc-type", default="K", choices=TC_TYPE_NAMES, help="Thermocouple type (default: K)")
     parser.add_argument("--data-rate", type=int, default=32, help="Phidget 1048 data interval in ms (default: 32)")
     parser.add_argument("--alpha", type=float, default=0.35, help="EMA smoothing factor 0.05..1.0 (default: 0.35)")
+    parser.add_argument("--sync-dir", default=None, help="Override unattended auto-sync folder (default: iCloud Drive/ROAST_COCKPIT_v2 on macOS)")
     parser.add_argument("--mock", action="store_true", help="Run realistic mock Phidget 1048 stream (no USB hardware needed)")
     args = parser.parse_args()
 
@@ -740,7 +974,13 @@ def main() -> int:
             channels=channels, tc_type=args.tc_type, data_rate_ms=args.data_rate, alpha=args.alpha
         )
 
-    bridge = RoastBridgeServer(backend=backend, host=args.host, port=args.port, hz=args.hz)
+    bridge = RoastBridgeServer(
+        backend=backend,
+        host=args.host,
+        port=args.port,
+        hz=args.hz,
+        sync_dir=args.sync_dir,
+    )
     try:
         asyncio.run(bridge.run())
     except RuntimeError as exc:
