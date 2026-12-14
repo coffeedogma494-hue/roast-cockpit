@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.7</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.8</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -222,6 +222,12 @@
               <button id="btnToggleSetupDrawer" type="button" class="text-[11px] px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold">⚙️ 배치/센서</button>
               <button id="btnToggleFocus" type="button" class="text-[11px] px-2 py-1 rounded-lg border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] font-semibold" title="차트를 화면 가득 크게 봅니다 (ESC로 복귀)">📺 차트 집중</button>
             </div>
+          </div>
+
+          <!-- Interactive Marker Pick-on-Chart Banner -->
+          <div id="livePickBanner" class="hidden flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold shadow-sm">
+            <span id="livePickBannerText">📍 이동 모드 — 그래프에서 원하는 시점을 클릭하세요 (ESC 취소)</span>
+            <button id="btnCancelLivePick" type="button" class="px-2 py-0.5 rounded bg-black/20 hover:bg-black/30 text-[11px] font-semibold">취소 (ESC)</button>
           </div>
 
           <!-- Primary Canvas (auto-sized to fill screen cleanly without DPR explosion) -->
@@ -925,10 +931,35 @@
               </div>
             </div>
             <div id="detailMetricsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs"></div>
+            <div id="detailPickBanner" class="hidden flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold shadow-sm">
+              <span id="detailPickBannerText">📍 이동 모드 — 아래 그래프에서 원하는 시점을 클릭하세요 (ESC 취소)</span>
+              <button id="btnCancelDetailPick" type="button" class="px-2 py-0.5 rounded bg-black/20 hover:bg-black/30 text-[11px] font-semibold">취소 (ESC)</button>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
+              <span id="detailCrosshairReadout" class="font-mono tabular-nums">차트에 마우스를 올리면 시점별 온도와 RoR이 표시됩니다</span>
+              <span class="hidden sm:inline">아래 표의 [📍 이동] 또는 [✏️]로 저장된 배치의 마킹 위치를 자유롭게 수정할 수 있습니다</span>
+            </div>
             <div class="w-full overflow-x-auto">
-              <canvas id="detailChart" data-height="320" style="height: 320px;" class="w-full min-w-[460px]"></canvas>
+              <canvas id="detailChart" data-height="320" style="height: 320px;" class="w-full min-w-[460px] cursor-crosshair"></canvas>
             </div>
             <div id="detailRorAnalytics" class="space-y-2"></div>
+            <div id="detailAddEventBar" class="flex flex-wrap items-center gap-1.5 p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+              <span class="text-[11px] font-bold text-[var(--muted-foreground)]">마킹 추가:</span>
+              <select id="selectDetailAddEvType" class="text-[11px] px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] font-semibold">
+                <option value="FC">1차 크랙 (1C)</option>
+                <option value="DE">DE (옐로우)</option>
+                <option value="TP">TP (터닝포인트)</option>
+                <option value="PEAK_ROR">최대 RoR</option>
+                <option value="MARK200">200°C 체크</option>
+                <option value="FCE">1C 끝 (FCe)</option>
+                <option value="SC">2차 크랙 (2C)</option>
+                <option value="GAS_OFF">가스 OFF</option>
+                <option value="DROP">배출 (DROP)</option>
+                <option value="NOTE">메모</option>
+              </select>
+              <input id="inputDetailAddEvLabel" type="text" placeholder="라벨 (비우면 기본 이름 자동 적용)" class="flex-1 min-w-[140px] text-[11px] px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)]">
+              <button id="btnDetailAddEvOnChart" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">📍 그래프 클릭해서 추가</button>
+            </div>
             <div id="detailEventsTable" class="overflow-x-auto"></div>
 
             <!-- Cupping / QC Score Card -->
@@ -1131,6 +1162,55 @@
   </div>
 
   <!-- Toast -->
+  <!-- Precision Marker Edit Modal (Live & Saved Batches) -->
+  <div id="eventEditModal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-2xl p-4 space-y-3 text-xs">
+      <div class="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+        <h3 id="editEvModalTitle" class="text-sm font-bold">마킹 포인트 수정</h3>
+        <button id="btnCloseEditEv" type="button" class="text-sm px-2 py-0.5 rounded hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">×</button>
+      </div>
+      <div class="space-y-2.5">
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-[var(--muted-foreground)] font-medium">시점 (MM:SS 또는 초)</span>
+            <button id="btnPickEditEvOnChart" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">📍 그래프에서 직접 찍기</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="editEvTime" type="text" placeholder="예: 07:18" class="w-28 font-mono font-bold text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
+            <button type="button" data-modal-nudge="-10" class="modal-nudge-btn px-1.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] font-mono">-10s</button>
+            <button type="button" data-modal-nudge="-5" class="modal-nudge-btn px-1.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] font-mono">-5s</button>
+            <button type="button" data-modal-nudge="-1" class="modal-nudge-btn px-1.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] font-mono">-1s</button>
+            <button type="button" data-modal-nudge="1" class="modal-nudge-btn px-1.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] font-mono">+1s</button>
+            <button type="button" data-modal-nudge="5" class="modal-nudge-btn px-1.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] font-mono">+5s</button>
+            <button type="button" data-modal-nudge="10" class="modal-nudge-btn px-1.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] font-mono">+10s</button>
+          </div>
+          <div id="editEvSnapPreview" class="font-mono text-[11px] text-[var(--muted-foreground)] tabular-nums">예상 스냅샷: -</div>
+        </div>
+        <label class="block space-y-1">
+          <span class="text-[11px] text-[var(--muted-foreground)] font-medium block">마킹 내용 (라벨)</span>
+          <input id="editEvLabel" type="text" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="space-y-1">
+            <span class="text-[11px] text-[var(--muted-foreground)] block">당시 가스</span>
+            <input id="editEvGas" type="text" placeholder="예: 12.5가스" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          </label>
+          <label class="space-y-1">
+            <span class="text-[11px] text-[var(--muted-foreground)] block">당시 댐퍼</span>
+            <input id="editEvDamper" type="text" placeholder="예: 70댐" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          </label>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+        <button id="btnDeleteEditEv" type="button" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:opacity-85 font-semibold">🗑️ 삭제</button>
+        <div class="flex items-center gap-1.5">
+          <button id="btnCancelEditEv" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">취소</button>
+          <button id="btnSaveEditEv" type="button" class="text-xs font-bold px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-4 right-4 hidden px-4 py-2.5 rounded-xl bg-[var(--foreground)] text-[var(--background)] text-xs font-semibold shadow-lg z-50"></div>
 
   <script>
@@ -3732,6 +3812,15 @@
         : Math.max(660, points.length ? points[points.length - 1].t + 30 : 0, forecastMaxT, ghostPoints && ghostPoints.length ? ghostPoints[ghostPoints.length - 1].t + 20 : 0);
       const minT = isMonitor && points.length ? points[0].t : 0;
       const spanT = Math.max(10, maxT - minT);
+      canvas._chartMeta = {
+        padLeft: pad.left,
+        padRight: pad.right,
+        W,
+        minT,
+        spanT,
+        maxT,
+        lastPtT: points && points.length ? points[points.length - 1].t : 0,
+      };
 
       // Auto-fit temperature Y-axis cleanly (default 50..250°C, expands for cold preheat <55°C or hot ET >245°C)
       let obsMin = 250, obsMax = 50;
@@ -4099,22 +4188,58 @@
         ctx.restore();
       }
 
-      // Interactive Crosshair
+      // Interactive Crosshair (+ Live Marker Pick-on-Chart Preview)
       if (hoverRatio != null && hoverRatio >= 0 && hoverRatio <= 1 && points.length) {
-        const hoverT = minT + hoverRatio * spanT;
-        const x = pad.left + hoverRatio * plotW;
+        const rawHoverT = minT + hoverRatio * spanT;
+        const lastPtT = points[points.length - 1].t;
+        const isPickingHere = (typeof markerPick !== "undefined") &&
+          ((canvasId === "liveChart" && markerPick.scope === "live") ||
+           (canvasId === "detailChart" && markerPick.scope === "detail"));
+        const hoverT = isPickingHere ? Math.max(0, Math.min(lastPtT, Math.round(rawHoverT))) : rawHoverT;
+        const x = isPickingHere ? xOf(hoverT) : (pad.left + hoverRatio * plotW);
+        const p = interpolateAt(points, hoverT);
+
         ctx.save();
-        ctx.strokeStyle = c.muted;
-        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = isPickingHere ? c.accent : c.muted;
+        ctx.lineWidth = isPickingHere ? 2 : 1;
+        ctx.setLineDash(isPickingHere ? [4, 3] : [3, 3]);
         ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, H - pad.bottom); ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (isPickingHere) {
+          const yP = yTemp(p.bt);
+          ctx.fillStyle = c.accent;
+          ctx.strokeStyle = c.card;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(x, yP, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          const tag = `📍 ${fmtMMSS(hoverT)} · ${p.bt.toFixed(1)}°C · Δ${(p.ror || 0).toFixed(1)}`;
+          ctx.font = "700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+          const tw = ctx.measureText(tag).width + 14;
+          const th = 20;
+          const tx = Math.max(pad.left + 4, Math.min(W - pad.right - tw - 4, x - tw / 2));
+          const ty = Math.max(pad.top + 4, Math.min(H - pad.bottom - th - 6, yP - 28));
+          ctx.fillStyle = c.accent;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(tx, ty, tw, th, 6) : ctx.rect(tx, ty, tw, th);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.fillText(tag, tx + tw / 2, ty + 13.5);
+        }
         ctx.restore();
 
-        const p = interpolateAt(points, hoverT);
         const g = !isMonitor && ghostPoints ? interpolateAt(ghostPoints, hoverT) : null;
         const diffStr = g ? ` · Δ고스트 ${(p.bt - g.bt >= 0 ? "+" : "")}${(p.bt - g.bt).toFixed(1)}°C` : "";
+        const readout = `${fmtMMSS(hoverT)} | BT ${p.bt.toFixed(1)}°C · ET ${p.et.toFixed(1)}°C · RoR ${(p.ror || 0).toFixed(1)}${diffStr}`;
         if (canvasId === "liveChart") {
-          document.getElementById("crosshairReadout").textContent =
-            `${fmtMMSS(hoverT)} | BT ${p.bt.toFixed(1)}°C · ET ${p.et.toFixed(1)}°C · RoR ${p.ror.toFixed(1)}${diffStr}`;
+          document.getElementById("crosshairReadout").textContent = isPickingHere ? `📍 클릭해 배치: ${readout}` : readout;
+        } else if (canvasId === "detailChart") {
+          const el = document.getElementById("detailCrosshairReadout");
+          if (el) el.textContent = isPickingHere ? `📍 클릭해 배치: ${readout}` : readout;
         }
       }
     }
@@ -4172,10 +4297,367 @@
       ).join("");
     }
 
+    // ==================== MARKER REPOSITIONING & PRECISION EDIT (v2.8) ====================
+    const markerPick = {
+      scope: null,      // "live" | "detail" | null
+      mode: null,       // "move" | "add" | null
+      eventId: null,
+      addType: null,
+      addLabel: null,
+      detailHoverX: null,
+    };
+    let editingEvCtx = null; // { scope: "live"|"detail", eventId, batchId }
+
+    function ensureEventIds(events) {
+      if (!Array.isArray(events)) return;
+      events.forEach((ev, idx) => {
+        if (!ev.id) {
+          ev.id = `ev-id-${String(ev.type || "ev").toLowerCase()}-${idx}-${Math.round(ev.t || 0)}`;
+        }
+      });
+    }
+
+    function parseMMSS(str) {
+      const s = String(str ?? "").trim();
+      if (!s) return null;
+      if (/^\d+(?:\.\d+)?$/.test(s)) {
+        const sec = Math.round(Number(s));
+        return Number.isFinite(sec) && sec >= 0 ? sec : null;
+      }
+      const m = s.match(/^(\d{1,3})\s*:\s*(\d{1,2})$/);
+      if (!m) return null;
+      const mins = parseInt(m[1], 10);
+      const secs = parseInt(m[2], 10);
+      if (secs >= 60) return null;
+      return mins * 60 + secs;
+    }
+
+    function defaultLabelForEvType(type) {
+      const dryTarget = document.getElementById("inputDryTemp")?.value || "160";
+      const mark200Target = document.getElementById("inputMark200Temp")?.value || "200";
+      const map = {
+        CHARGE: "투입",
+        TP: "TP (터닝포인트)",
+        PEAK_ROR: "최대 RoR",
+        DE: `DE ${dryTarget}°C`,
+        FC: "1차 크랙",
+        FCE: "1차 크랙 끝",
+        MARK200: `${mark200Target}°C 체크`,
+        SC: "2차 크랙",
+        GAS_OFF: "가스 OFF",
+        DROP: "배출",
+        NOTE: "메모",
+      };
+      return map[type] || type || "마킹";
+    }
+
+    function getTargetCtx(scope) {
+      if (scope === "live") {
+        ensureEventIds(live.events);
+        return { points: live.points, events: live.events, batch: null };
+      }
+      if (scope === "detail") {
+        const b = store.batches.find(x => x.id === selectedBatchId);
+        if (!b) return null;
+        if (!Array.isArray(b.events)) b.events = [];
+        ensureEventIds(b.events);
+        return { points: b.points || [], events: b.events, batch: b };
+      }
+      return null;
+    }
+
+    function recomputeEventAtTime(ev, points, newT) {
+      const lastPtT = Array.isArray(points) && points.length ? points[points.length - 1].t : Math.max(0, Math.round(newT));
+      const clampedT = Math.max(0, Math.min(lastPtT, Math.round(newT)));
+      ev.t = clampedT;
+      if (Array.isArray(points) && points.length) {
+        const ip = interpolateAt(points, clampedT);
+        ev.bt = ip.bt != null ? +Number(ip.bt).toFixed(1) : null;
+        ev.et = ip.et != null ? +Number(ip.et).toFixed(1) : null;
+        ev.ror = ip.ror != null ? +Number(ip.ror).toFixed(1) : 0;
+      }
+      return ev;
+    }
+
+    function commitScopeChanges(scope, toastMsg) {
+      if (scope === "live") {
+        live.events.sort((a, b) => a.t - b.t);
+        renderTimeline();
+        renderLiveUI();
+        if (live.mode === "dropped") updateFinishPreview();
+      } else if (scope === "detail") {
+        const b = store.batches.find(x => x.id === selectedBatchId);
+        if (b) {
+          b.events.sort((a, c) => a.t - c.t);
+          b.metrics = calcMetrics(b.points, b.events, b.charge_weight_g, b.drop_weight_g);
+          saveStore();
+          renderHistory();
+          renderBatchDetail();
+          renderReport();
+        }
+      }
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    function updatePickBanners() {
+      const liveBanner = document.getElementById("livePickBanner");
+      const liveText = document.getElementById("livePickBannerText");
+      const detailBanner = document.getElementById("detailPickBanner");
+      const detailText = document.getElementById("detailPickBannerText");
+
+      if (liveBanner) {
+        const active = markerPick.scope === "live";
+        liveBanner.classList.toggle("hidden", !active);
+        if (active && liveText) {
+          const ctx = getTargetCtx("live");
+          const ev = markerPick.mode === "move" ? ctx?.events.find(x => x.id === markerPick.eventId) : null;
+          const lbl = ev ? ev.label : (markerPick.addLabel || defaultLabelForEvType(markerPick.addType));
+          liveText.textContent = markerPick.mode === "move"
+            ? `📍 [${lbl}] 이동 모드 — 그래프에서 원하는 새 시점을 클릭하세요 (ESC 취소)`
+            : `➕ [${lbl}] 추가 모드 — 그래프에서 마킹할 지점을 클릭하세요 (ESC 취소)`;
+        }
+      }
+      if (detailBanner) {
+        const active = markerPick.scope === "detail";
+        detailBanner.classList.toggle("hidden", !active);
+        if (active && detailText) {
+          const ctx = getTargetCtx("detail");
+          const ev = markerPick.mode === "move" ? ctx?.events.find(x => x.id === markerPick.eventId) : null;
+          const lbl = ev ? ev.label : (markerPick.addLabel || defaultLabelForEvType(markerPick.addType));
+          detailText.textContent = markerPick.mode === "move"
+            ? `📍 [${lbl}] 이동 모드 — 아래 그래프에서 원하는 새 시점을 클릭하세요 (ESC 취소)`
+            : `➕ [${lbl}] 추가 모드 — 아래 그래프에서 마킹할 지점을 클릭하세요 (ESC 취소)`;
+        }
+      }
+    }
+
+    function cancelMarkerPick(silent = false) {
+      const prevScope = markerPick.scope;
+      markerPick.scope = null;
+      markerPick.mode = null;
+      markerPick.eventId = null;
+      markerPick.addType = null;
+      markerPick.addLabel = null;
+      updatePickBanners();
+      if (prevScope === "live") {
+        renderMilestoneBoard();
+        renderLiveUI();
+      } else if (prevScope === "detail") {
+        const b = store.batches.find(x => x.id === selectedBatchId);
+        if (b) drawRoastChart("detailChart", b.points, b.events, null, markerPick.detailHoverX);
+      }
+      if (!silent && prevScope) showToast("마킹 위치 지정 모드를 취소했습니다.");
+    }
+
+    function startMarkerPick({ scope, mode, eventId = null, addType = null, addLabel = null }) {
+      const ctx = getTargetCtx(scope);
+      if (!ctx || !ctx.points.length) {
+        showToast("아직 기록된 그래프 데이터가 없어 시점을 지정할 수 없습니다.");
+        return;
+      }
+      if (scope === "live" && live.mode === "monitor") {
+        showToast("기록(REC) 시작 후 마킹 위치를 이동/추가할 수 있습니다.");
+        return;
+      }
+      closeEventEditModal();
+      markerPick.scope = scope;
+      markerPick.mode = mode;
+      markerPick.eventId = eventId;
+      markerPick.addType = addType;
+      markerPick.addLabel = addLabel;
+      updatePickBanners();
+
+      const canvas = document.getElementById(scope === "live" ? "liveChart" : "detailChart");
+      if (canvas) {
+        canvas.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      if (scope === "live") {
+        renderMilestoneBoard();
+        renderLiveUI();
+      } else {
+        const b = ctx.batch;
+        if (b) drawRoastChart("detailChart", b.points, b.events, null, markerPick.detailHoverX);
+      }
+    }
+
+    function handleChartPickClick(scope, canvas, clientX) {
+      if (markerPick.scope !== scope || !canvas) return false;
+      const ctx = getTargetCtx(scope);
+      if (!ctx || !ctx.points.length) { cancelMarkerPick(true); return false; }
+
+      const rect = canvas.getBoundingClientRect();
+      const meta = canvas._chartMeta || {
+        padLeft: 46,
+        padRight: 48,
+        minT: ctx.points[0].t,
+        spanT: Math.max(1, ctx.points[ctx.points.length - 1].t - ctx.points[0].t),
+        lastPtT: ctx.points[ctx.points.length - 1].t,
+      };
+      const ratio = (clientX - rect.left - meta.padLeft) / Math.max(1, rect.width - meta.padLeft - meta.padRight);
+      if (ratio < 0 || ratio > 1) return false;
+
+      const clickedT = Math.max(0, Math.min(meta.lastPtT, Math.round(meta.minT + ratio * meta.spanT)));
+      const mode = markerPick.mode;
+      const evId = markerPick.eventId;
+      const addType = markerPick.addType || "NOTE";
+      const addLabel = (markerPick.addLabel || "").trim() || defaultLabelForEvType(addType);
+
+      if (mode === "move") {
+        const ev = ctx.events.find(x => x.id === evId);
+        if (!ev) { cancelMarkerPick(true); return false; }
+        recomputeEventAtTime(ev, ctx.points, clickedT);
+        markerPick.scope = null;
+        markerPick.mode = null;
+        markerPick.eventId = null;
+        updatePickBanners();
+        commitScopeChanges(scope, `📍 [${ev.label}] → ${fmtMMSS(ev.t)} (BT ${ev.bt ?? "-"}°C · Δ${ev.ror ?? "-"})`);
+        return true;
+      }
+
+      if (mode === "add") {
+        const ip = interpolateAt(ctx.points, clickedT);
+        const newEv = {
+          id: `ev-${String(addType).toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          t: clickedT,
+          type: addType,
+          label: addLabel,
+          bt: ip.bt != null ? +Number(ip.bt).toFixed(1) : null,
+          et: ip.et != null ? +Number(ip.et).toFixed(1) : null,
+          ror: ip.ror != null ? +Number(ip.ror).toFixed(1) : 0,
+          gas: scope === "live" ? live.gasPct : null,
+          gasLabel: scope === "live" ? (live.gasLabel || `${live.gasPct}%`) : null,
+          damper: scope === "live" ? live.damperPct : null,
+          damperLabel: scope === "live" ? (live.damperLabel || `${live.damperPct}%`) : null,
+        };
+        ctx.events.push(newEv);
+        markerPick.scope = null;
+        markerPick.mode = null;
+        markerPick.addType = null;
+        markerPick.addLabel = null;
+        updatePickBanners();
+        commitScopeChanges(scope, `➕ [${newEv.label}] 추가됨 @ ${fmtMMSS(newEv.t)} (BT ${newEv.bt ?? "-"}°C · Δ${newEv.ror ?? "-"})`);
+        return true;
+      }
+      return false;
+    }
+
+    function updateEditModalSnapPreview() {
+      const previewEl = document.getElementById("editEvSnapPreview");
+      const timeInput = document.getElementById("editEvTime");
+      if (!previewEl || !timeInput || !editingEvCtx) return;
+      const ctx = getTargetCtx(editingEvCtx.scope);
+      const sec = parseMMSS(timeInput.value);
+      if (sec == null) {
+        previewEl.textContent = "형식 오류: MM:SS (예: 07:18) 또는 초(예: 438)로 입력하세요";
+        previewEl.style.color = "var(--error)";
+        return;
+      }
+      previewEl.style.color = "";
+      if (!ctx || !ctx.points.length) {
+        previewEl.textContent = `시점 ${fmtMMSS(sec)} (그래프 데이터 없음)`;
+        return;
+      }
+      const lastPtT = ctx.points[ctx.points.length - 1].t;
+      const clamped = Math.max(0, Math.min(lastPtT, sec));
+      const ip = interpolateAt(ctx.points, clamped);
+      const clampHint = sec > lastPtT ? ` (최대 ${fmtMMSS(lastPtT)}로 보정)` : "";
+      previewEl.textContent = `예상 스냅샷: ${fmtMMSS(clamped)}${clampHint} · BT ${ip.bt.toFixed(1)}°C · ET ${ip.et.toFixed(1)}°C · Δ${(ip.ror || 0).toFixed(1)}`;
+    }
+
+    function openEventEditModal(scope, eventId) {
+      const ctx = getTargetCtx(scope);
+      if (!ctx) return;
+      const ev = ctx.events.find(x => x.id === eventId);
+      if (!ev) return;
+      cancelMarkerPick(true);
+      editingEvCtx = { scope, eventId, batchId: ctx.batch?.id || null };
+
+      document.getElementById("editEvModalTitle").textContent = `마킹 포인트 수정 · ${ev.type}`;
+      document.getElementById("editEvTime").value = fmtMMSS(ev.t);
+      document.getElementById("editEvLabel").value = ev.label || "";
+      document.getElementById("editEvGas").value = ev.gasLabel || (ev.gas != null ? `${ev.gas}%` : "");
+      document.getElementById("editEvDamper").value = ev.damperLabel || (ev.damper != null ? `${ev.damper}%` : "");
+
+      const pickBtn = document.getElementById("btnPickEditEvOnChart");
+      if (pickBtn) {
+        const canPick = ctx.points.length > 0 && !(scope === "live" && live.mode === "monitor");
+        pickBtn.classList.toggle("hidden", !canPick);
+      }
+
+      document.getElementById("eventEditModal").classList.remove("hidden");
+      updateEditModalSnapPreview();
+      setTimeout(() => {
+        const inp = document.getElementById("editEvTime");
+        if (inp) { inp.focus(); inp.select(); }
+      }, 20);
+    }
+
+    function closeEventEditModal() {
+      editingEvCtx = null;
+      const modal = document.getElementById("eventEditModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function saveEventEditModal() {
+      if (!editingEvCtx) return;
+      const { scope, eventId } = editingEvCtx;
+      const ctx = getTargetCtx(scope);
+      if (!ctx) { closeEventEditModal(); return; }
+      const ev = ctx.events.find(x => x.id === eventId);
+      if (!ev) { closeEventEditModal(); return; }
+
+      const newSec = parseMMSS(document.getElementById("editEvTime").value);
+      if (newSec == null) {
+        showToast("시점 형식이 올바르지 않습니다. (예: 07:18 또는 438)");
+        return;
+      }
+      const newLabel = document.getElementById("editEvLabel").value.trim() || defaultLabelForEvType(ev.type);
+      const gasStr = document.getElementById("editEvGas").value.trim();
+      const damperStr = document.getElementById("editEvDamper").value.trim();
+
+      recomputeEventAtTime(ev, ctx.points, newSec);
+      ev.label = newLabel;
+
+      if (gasStr) {
+        ev.gasLabel = gasStr;
+        const gNum = parseFloat(gasStr.replace(/[^\d.-]/g, ""));
+        ev.gas = Number.isFinite(gNum) ? gNum : null;
+      } else {
+        ev.gasLabel = null;
+        ev.gas = null;
+      }
+
+      if (damperStr) {
+        ev.damperLabel = damperStr;
+        const dNum = parseFloat(damperStr.replace(/[^\d.-]/g, ""));
+        ev.damper = Number.isFinite(dNum) ? dNum : null;
+      } else {
+        ev.damperLabel = null;
+        ev.damper = null;
+      }
+
+      closeEventEditModal();
+      commitScopeChanges(scope, `✅ [${ev.label}] 수정 완료 → ${fmtMMSS(ev.t)} (BT ${ev.bt ?? "-"}°C · Δ${ev.ror ?? "-"})`);
+    }
+
+    function deleteEventEditModal() {
+      if (!editingEvCtx) return;
+      const { scope, eventId } = editingEvCtx;
+      const ctx = getTargetCtx(scope);
+      if (!ctx) { closeEventEditModal(); return; }
+      const ev = ctx.events.find(x => x.id === eventId);
+      const lbl = ev ? ev.label : "마킹";
+      const idx = ctx.events.findIndex(x => x.id === eventId);
+      if (idx >= 0) ctx.events.splice(idx, 1);
+      closeEventEditModal();
+      commitScopeChanges(scope, `🗑️ [${lbl}] 마킹을 삭제했습니다.`);
+    }
+
     function renderMilestoneBoard() {
       const board = document.getElementById("milestoneBoard");
       const strip = document.getElementById("extraEventsStrip");
       if (!board) return;
+      ensureEventIds(live.events);
 
       const dryTarget = document.getElementById("inputDryTemp")?.value || "160";
       const mark200Target = document.getElementById("inputMark200Temp")?.value || "200";
@@ -4184,6 +4666,7 @@
       const peakWait = !peakRorOn
         ? "자동 꺼짐"
         : (live.peakRorCand ? `추적 Δ${live.peakRorCand.ror} (${fmtMMSS(live.peakRorCand.t)})` : "4분내 추적");
+      const canAddOnChart = (live.mode === "recording" || live.mode === "dropped") && live.points.length > 0;
       const metrics = calcMetrics(live.points, live.events, live.chargeWeight, 0);
       const defs = [
         { type: "CHARGE", title: "투입", color: "var(--chart-1)", wait: "대기" },
@@ -4198,11 +4681,16 @@
       board.innerHTML = defs.map(d => {
         const ev = live.events.find(e => e.type === d.type);
         if (!ev) {
+          const isAddingThis = markerPick.scope === "live" && markerPick.mode === "add" && markerPick.addType === d.type;
+          const addCls = canAddOnChart
+            ? `cursor-pointer hover:border-[var(--primary)] hover:opacity-100 transition ${isAddingThis ? "ring-2 ring-[var(--primary)] opacity-100" : ""}`
+            : "";
+          const addAttr = canAddOnChart ? `data-board-add-type="${d.type}" title="클릭: 그래프에서 ${escHtml(d.title)} 시점 직접 찍기"` : "";
           return `
-            <div class="px-2 py-1.5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--background)]/50 flex flex-col justify-between min-w-0 opacity-75">
+            <div ${addAttr} class="px-2 py-1.5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--background)]/50 flex flex-col justify-between min-w-0 opacity-75 ${addCls}">
               <div class="flex items-center justify-between gap-1">
                 <span class="font-semibold text-[var(--muted-foreground)] truncate">${d.title}</span>
-                <span class="font-mono text-[10px] text-[var(--muted-foreground)]">--:--</span>
+                <span class="font-mono text-[10px] text-[var(--muted-foreground)]">${canAddOnChart ? "+찍기" : "--:--"}</span>
               </div>
               <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5 truncate tabular-nums">${escHtml(d.wait)}</div>
             </div>`;
@@ -4215,16 +4703,20 @@
         if (snap.gasShort != null) subParts.push(`G${snap.gasShort}`);
         if (snap.damperShort != null) subParts.push(`D${snap.damperShort}`);
         if (d.type === "DROP" && metrics.dtr) subParts.push(`DTR${metrics.dtr}%`);
-        const tooltip = `${ev.label} @ ${fmtMMSS(ev.t)} | BT ${snap.bt ?? "-"}°C · ET ${snap.et ?? "-"}°C · RoR ${snap.ror ?? "-"} · 가스 ${snap.gas ?? "-"} · 댐퍼 ${snap.damper ?? "-"}`;
+        const tooltip = `${ev.label} @ ${fmtMMSS(ev.t)} | BT ${snap.bt ?? "-"}°C · ET ${snap.et ?? "-"}°C · RoR ${snap.ror ?? "-"} · 가스 ${snap.gas ?? "-"} · 댐퍼 ${snap.damper ?? "-"} (클릭: 그래프에서 이동 · ✏️: 상세 수정)`;
         const isPeakRor = d.type === "PEAK_ROR";
+        const isMovingThis = markerPick.scope === "live" && markerPick.mode === "move" && markerPick.eventId === ev.id;
         return `
-          <div title="${escHtml(tooltip)}" class="px-2 py-1.5 rounded-lg border bg-[var(--background)] flex flex-col justify-between min-w-0" style="border-color: ${d.color}">
+          <div data-board-ev-id="${escHtml(ev.id)}" title="${escHtml(tooltip)}" class="px-2 py-1.5 rounded-lg border bg-[var(--background)] flex flex-col justify-between min-w-0 cursor-pointer hover:opacity-90 transition ${isMovingThis ? "ring-2 ring-[var(--primary)]" : ""}" style="border-color: ${d.color}">
             <div class="flex items-center justify-between gap-1">
               <span class="font-bold truncate flex items-center gap-1">
                 <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: ${d.color}"></span>
-                <span>${d.title}</span>
+                <span class="truncate">${d.title}</span>
               </span>
-              <span class="font-mono font-bold tabular-nums shrink-0">${fmtMMSS(ev.t)}</span>
+              <span class="flex items-center gap-0.5 shrink-0">
+                <span class="font-mono font-bold tabular-nums">${fmtMMSS(ev.t)}</span>
+                <button type="button" data-board-edit="${escHtml(ev.id)}" title="시점/내용 상세 수정" class="text-[10px] leading-none px-0.5 rounded hover:bg-[var(--secondary)] opacity-70 hover:opacity-100">✏️</button>
+              </span>
             </div>
             <div class="flex items-baseline justify-between gap-1 mt-0.5 tabular-nums">
               ${isPeakRor
@@ -4260,8 +4752,8 @@
             if (snap.ror != null) parts.push(`Δ${snap.ror}`);
             if (snap.gasShort != null && ev.type !== "GAS") parts.push(`G${snap.gasShort}`);
             if (snap.damperShort != null && ev.type !== "DAMPER") parts.push(`D${snap.damperShort}`);
-            const tip = `${fmtMMSS(ev.t)} ${ev.label} | BT ${snap.bt ?? "-"}°C · ET ${snap.et ?? "-"}°C · RoR ${snap.ror ?? "-"} · 가스 ${snap.gas ?? "-"} · 댐퍼 ${snap.damper ?? "-"}`;
-            return `<span title="${escHtml(tip)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border font-mono tabular-nums" style="border-color: ${col}"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: ${col}"></span><span>${escHtml(parts.join(" · "))}</span></span>`;
+            const tip = `${fmtMMSS(ev.t)} ${ev.label} | BT ${snap.bt ?? "-"}°C · ET ${snap.et ?? "-"}°C · RoR ${snap.ror ?? "-"} · 가스 ${snap.gas ?? "-"} · 댐퍼 ${snap.damper ?? "-"} (클릭해서 이동/수정)`;
+            return `<button type="button" data-strip-ev-id="${escHtml(ev.id)}" title="${escHtml(tip)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border font-mono tabular-nums cursor-pointer hover:opacity-85 transition" style="border-color: ${col}"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: ${col}"></span><span>${escHtml(parts.join(" · "))}</span></button>`;
           }).join("");
           strip.scrollTop = strip.scrollHeight;
         }
@@ -4270,6 +4762,7 @@
 
     function renderTimeline() {
       const list = document.getElementById("eventTimelineList");
+      ensureEventIds(live.events);
       document.getElementById("eventCountBadge").textContent = `${live.events.length}건`;
       renderMilestoneBoard();
       if (!live.events.length) {
@@ -4298,8 +4791,9 @@
         if (snap.ror != null) chips.push(`<span class="font-mono font-semibold" style="color: var(--chart-3)">Δ${snap.ror}</span>`);
         if (snap.gas != null) chips.push(`<span class="font-mono text-[var(--muted-foreground)]">G ${escHtml(snap.gasShort || snap.gas)}</span>`);
         if (snap.damper != null) chips.push(`<span class="font-mono text-[var(--muted-foreground)]">D ${escHtml(snap.damperShort || snap.damper)}</span>`);
+        const isMovingThis = markerPick.scope === "live" && markerPick.mode === "move" && markerPick.eventId === ev.id;
         return `
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs" style="border-left: 3px solid ${col}">
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs ${isMovingThis ? "ring-2 ring-[var(--primary)]" : ""}" style="border-left: 3px solid ${col}">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="w-2 h-2 rounded-full shrink-0" style="background: ${col}"></span>
@@ -4309,12 +4803,14 @@
             </div>
             <div class="flex items-center gap-2 flex-wrap text-[11px] tabular-nums mt-0.5 pl-3.5">${chips.join("")}</div>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button data-adj="${ev.id}" data-delta="-5" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">-5s</button>
-            <button data-adj="${ev.id}" data-delta="-1" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">-1s</button>
-            <button data-adj="${ev.id}" data-delta="1" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">+1s</button>
-            <button data-adj="${ev.id}" data-delta="5" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">+5s</button>
-            <button data-del-ev="${ev.id}" class="del-ev-btn px-1.5 py-0.5 rounded text-[var(--error)] hover:bg-[var(--secondary)]">×</button>
+          <div class="flex items-center gap-1 shrink-0 flex-wrap justify-end">
+            <button type="button" data-pick-move="${escHtml(ev.id)}" title="그래프에서 새 위치 클릭" class="px-1.5 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] font-semibold">📍 이동</button>
+            <button type="button" data-edit-ev="${escHtml(ev.id)}" title="시점/내용 정밀 수정" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">✏️</button>
+            <button type="button" data-adj="${escHtml(ev.id)}" data-delta="-5" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">-5s</button>
+            <button type="button" data-adj="${escHtml(ev.id)}" data-delta="-1" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">-1s</button>
+            <button type="button" data-adj="${escHtml(ev.id)}" data-delta="1" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">+1s</button>
+            <button type="button" data-adj="${escHtml(ev.id)}" data-delta="5" class="adj-btn px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">+5s</button>
+            <button type="button" data-del-ev="${escHtml(ev.id)}" class="del-ev-btn px-1.5 py-0.5 rounded text-[var(--error)] hover:bg-[var(--secondary)]">×</button>
           </div>
         </div>`;
       }).join("");
@@ -5046,7 +5542,9 @@
           <div class="font-bold tabular-nums mt-0.5">${v}</div>
         </div>
       `).join("");
-      drawRoastChart("detailChart", b.points, b.events, null);
+      if (!Array.isArray(b.events)) b.events = [];
+      ensureEventIds(b.events);
+      drawRoastChart("detailChart", b.points, b.events, null, markerPick.detailHoverX);
       renderBatchDetailRorAnalytics(b);
       document.getElementById("detailEventsTable").innerHTML = `
         <table class="w-full text-xs border-collapse">
@@ -5059,20 +5557,27 @@
               <th class="py-1.5 pr-2.5">ET (°C)</th>
               <th class="py-1.5 pr-2.5">RoR</th>
               <th class="py-1.5 pr-2.5">가스</th>
-              <th class="py-1.5">댐퍼</th>
+              <th class="py-1.5 pr-2.5">댐퍼</th>
+              <th class="py-1.5 text-right">편집</th>
             </tr>
           </thead>
-          <tbody>${(b.events || []).slice().sort((a, c) => a.t - c.t).map(ev => {
+          <tbody>${b.events.slice().sort((a, c) => a.t - c.t).map(ev => {
             const snap = resolveEventSnap(ev, b.points);
-            return `<tr class="border-b border-[var(--border)]">
-              <td class="py-1.5 pr-2.5 font-mono tabular-nums">${fmtMMSS(ev.t)}</td>
+            const isMovingThis = markerPick.scope === "detail" && markerPick.mode === "move" && markerPick.eventId === ev.id;
+            return `<tr class="border-b border-[var(--border)] ${isMovingThis ? "bg-[var(--primary)]/10" : ""}">
+              <td class="py-1.5 pr-2.5 font-mono tabular-nums font-semibold">${fmtMMSS(ev.t)}</td>
               <td class="py-1.5 pr-2.5">${escHtml(ev.type)}</td>
               <td class="py-1.5 pr-2.5 font-medium">${escHtml(ev.label)}</td>
               <td class="py-1.5 pr-2.5 font-mono tabular-nums font-semibold" style="color: var(--chart-1)">${snap.bt ?? "-"}</td>
               <td class="py-1.5 pr-2.5 font-mono tabular-nums" style="color: var(--chart-2)">${snap.et ?? "-"}</td>
               <td class="py-1.5 pr-2.5 font-mono tabular-nums font-semibold" style="color: var(--chart-3)">${snap.ror != null ? `Δ${snap.ror}` : "-"}</td>
               <td class="py-1.5 pr-2.5 font-mono tabular-nums">${escHtml(snap.gas ?? "-")}</td>
-              <td class="py-1.5 font-mono tabular-nums">${escHtml(snap.damper ?? "-")}</td>
+              <td class="py-1.5 pr-2.5 font-mono tabular-nums">${escHtml(snap.damper ?? "-")}</td>
+              <td class="py-1.5 text-right whitespace-nowrap">
+                <button type="button" data-detail-move="${escHtml(ev.id)}" title="그래프에서 새 시점 클릭" class="px-1.5 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] font-semibold mr-0.5">📍 이동</button>
+                <button type="button" data-detail-edit="${escHtml(ev.id)}" title="시점/내용 정밀 수정" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] mr-0.5">✏️</button>
+                <button type="button" data-detail-del="${escHtml(ev.id)}" title="마킹 삭제" class="px-1.5 py-0.5 rounded text-[var(--error)] hover:bg-[var(--secondary)]">×</button>
+              </td>
             </tr>`;
           }).join("")}</tbody>
         </table>`;
@@ -5519,31 +6024,64 @@
     });
 
     document.getElementById("eventTimelineList").addEventListener("click", e => {
+      const moveBtn = e.target.closest("[data-pick-move]");
+      if (moveBtn) {
+        startMarkerPick({ scope: "live", mode: "move", eventId: moveBtn.dataset.pickMove });
+        return;
+      }
+      const editBtn = e.target.closest("[data-edit-ev]");
+      if (editBtn) {
+        openEventEditModal("live", editBtn.dataset.editEv);
+        return;
+      }
       const adj = e.target.closest(".adj-btn");
       if (adj) {
         const ev = live.events.find(x => x.id === adj.dataset.adj);
         if (ev) {
-          ev.t = Math.max(0, ev.t + Number(adj.dataset.delta));
-          const ip = interpolateAt(live.points, ev.t);
-          ev.bt = +ip.bt.toFixed(1);
-          ev.et = +ip.et.toFixed(1);
-          ev.ror = +(ip.ror || 0).toFixed(1);
-          renderTimeline(); renderLiveUI();
+          recomputeEventAtTime(ev, live.points, ev.t + Number(adj.dataset.delta));
+          commitScopeChanges("live");
         }
         return;
       }
       const del = e.target.closest(".del-ev-btn");
       if (del) {
         live.events = live.events.filter(x => x.id !== del.dataset.delEv);
-        renderTimeline(); renderLiveUI();
+        commitScopeChanges("live", "마킹을 삭제했습니다.");
       }
     });
 
-    // Crosshair hover on liveChart
+    // Clickable Milestone Board & Unified Timeline Strip
+    document.getElementById("milestoneBoard")?.addEventListener("click", e => {
+      const editBtn = e.target.closest("[data-board-edit]");
+      if (editBtn) {
+        e.stopPropagation();
+        openEventEditModal("live", editBtn.dataset.boardEdit);
+        return;
+      }
+      const moveTile = e.target.closest("[data-board-ev-id]");
+      if (moveTile) {
+        startMarkerPick({ scope: "live", mode: "move", eventId: moveTile.dataset.boardEvId });
+        return;
+      }
+      const addTile = e.target.closest("[data-board-add-type]");
+      if (addTile) {
+        const type = addTile.dataset.boardAddType;
+        startMarkerPick({ scope: "live", mode: "add", addType: type, addLabel: defaultLabelForEvType(type) });
+      }
+    });
+    document.getElementById("extraEventsStrip")?.addEventListener("click", e => {
+      const pill = e.target.closest("[data-strip-ev-id]");
+      if (!pill) return;
+      openEventEditModal("live", pill.dataset.stripEvId);
+    });
+
+    // Crosshair hover & Pick-on-Chart click on liveChart
     const liveCanvas = document.getElementById("liveChart");
     liveCanvas.addEventListener("mousemove", e => {
       const rect = liveCanvas.getBoundingClientRect();
-      const padL = 46, padR = 48;
+      const meta = liveCanvas._chartMeta;
+      const padL = meta ? meta.padLeft : 46;
+      const padR = meta ? meta.padRight : 48;
       const ratio = (e.clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR);
       live.hoverX = ratio >= 0 && ratio <= 1 ? ratio : null;
       renderLiveUI();
@@ -5553,6 +6091,104 @@
       document.getElementById("crosshairReadout").textContent = "차트에 마우스를 올리면 정밀 수치가 표시됩니다";
       renderLiveUI();
     });
+    liveCanvas.addEventListener("click", e => {
+      if (markerPick.scope === "live") {
+        handleChartPickClick("live", liveCanvas, e.clientX);
+      }
+    });
+
+    // Crosshair hover & Pick-on-Chart click on detailChart
+    const detailCanvas = document.getElementById("detailChart");
+    if (detailCanvas) {
+      detailCanvas.addEventListener("mousemove", e => {
+        const b = store.batches.find(x => x.id === selectedBatchId);
+        if (!b || !b.points?.length) return;
+        const rect = detailCanvas.getBoundingClientRect();
+        const meta = detailCanvas._chartMeta;
+        const padL = meta ? meta.padLeft : 46;
+        const padR = meta ? meta.padRight : 48;
+        const ratio = (e.clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR);
+        markerPick.detailHoverX = ratio >= 0 && ratio <= 1 ? ratio : null;
+        drawRoastChart("detailChart", b.points, b.events, null, markerPick.detailHoverX);
+      });
+      detailCanvas.addEventListener("mouseleave", () => {
+        markerPick.detailHoverX = null;
+        const readoutEl = document.getElementById("detailCrosshairReadout");
+        if (readoutEl) readoutEl.textContent = "차트에 마우스를 올리면 시점별 온도와 RoR이 표시됩니다";
+        const b = store.batches.find(x => x.id === selectedBatchId);
+        if (b) drawRoastChart("detailChart", b.points, b.events, null, null);
+      });
+      detailCanvas.addEventListener("click", e => {
+        if (markerPick.scope === "detail") {
+          handleChartPickClick("detail", detailCanvas, e.clientX);
+        }
+      });
+    }
+
+    // Detail Events Table & Add-on-Chart Toolbar
+    document.getElementById("detailEventsTable")?.addEventListener("click", e => {
+      const moveBtn = e.target.closest("[data-detail-move]");
+      if (moveBtn) {
+        startMarkerPick({ scope: "detail", mode: "move", eventId: moveBtn.dataset.detailMove });
+        return;
+      }
+      const editBtn = e.target.closest("[data-detail-edit]");
+      if (editBtn) {
+        openEventEditModal("detail", editBtn.dataset.detailEdit);
+        return;
+      }
+      const delBtn = e.target.closest("[data-detail-del]");
+      if (delBtn) {
+        const ctx = getTargetCtx("detail");
+        if (!ctx) return;
+        const idx = ctx.events.findIndex(x => x.id === delBtn.dataset.detailDel);
+        if (idx >= 0) {
+          const lbl = ctx.events[idx].label;
+          ctx.events.splice(idx, 1);
+          commitScopeChanges("detail", `🗑️ [${lbl}] 마킹을 삭제하고 지표를 재계산했습니다.`);
+        }
+      }
+    });
+    document.getElementById("btnDetailAddEvOnChart")?.addEventListener("click", () => {
+      const type = document.getElementById("selectDetailAddEvType")?.value || "NOTE";
+      const label = document.getElementById("inputDetailAddEvLabel")?.value.trim() || defaultLabelForEvType(type);
+      startMarkerPick({ scope: "detail", mode: "add", addType: type, addLabel: label });
+    });
+
+    // Pick-mode cancel buttons & Precision Edit Modal controls
+    document.getElementById("btnCancelLivePick")?.addEventListener("click", () => cancelMarkerPick(false));
+    document.getElementById("btnCancelDetailPick")?.addEventListener("click", () => cancelMarkerPick(false));
+    document.getElementById("btnCloseEditEv")?.addEventListener("click", closeEventEditModal);
+    document.getElementById("btnCancelEditEv")?.addEventListener("click", closeEventEditModal);
+    document.getElementById("btnSaveEditEv")?.addEventListener("click", saveEventEditModal);
+    document.getElementById("btnDeleteEditEv")?.addEventListener("click", deleteEventEditModal);
+    document.getElementById("btnPickEditEvOnChart")?.addEventListener("click", () => {
+      if (!editingEvCtx) return;
+      const { scope, eventId } = editingEvCtx;
+      startMarkerPick({ scope, mode: "move", eventId });
+    });
+    document.getElementById("editEvTime")?.addEventListener("input", updateEditModalSnapPreview);
+    document.getElementById("editEvTime")?.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); saveEventEditModal(); }
+    });
+    document.getElementById("editEvLabel")?.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); saveEventEditModal(); }
+    });
+    document.querySelectorAll(".modal-nudge-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const inp = document.getElementById("editEvTime");
+        if (!inp || !editingEvCtx) return;
+        const cur = parseMMSS(inp.value) ?? 0;
+        const ctx = getTargetCtx(editingEvCtx.scope);
+        const maxT = ctx?.points?.length ? ctx.points[ctx.points.length - 1].t : 3600;
+        const next = Math.max(0, Math.min(maxT, cur + Number(btn.dataset.modalNudge)));
+        inp.value = fmtMMSS(next);
+        updateEditModalSnapPreview();
+      });
+    });
+    document.getElementById("eventEditModal")?.addEventListener("click", e => {
+      if (e.target.id === "eventEditModal") closeEventEditModal();
+    });
 
     document.getElementById("inputDropWeight").addEventListener("input", updateFinishPreview);
     document.getElementById("btnSaveBatch").addEventListener("click", saveCurrentBatch);
@@ -5561,6 +6197,7 @@
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
+        cancelMarkerPick(true);
         const target = btn.dataset.tab;
         document.querySelectorAll(".tab-btn").forEach(b => {
           const active = b.dataset.tab === target;
@@ -5594,6 +6231,8 @@
     document.getElementById("batchList").addEventListener("click", e => {
       const btn = e.target.closest(".batch-item");
       if (!btn) return;
+      cancelMarkerPick(true);
+      markerPick.detailHoverX = null;
       selectedBatchId = btn.dataset.batch;
       historyViewMode = "single";
       renderHistory();
@@ -5699,6 +6338,11 @@
     });
 
     window.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        if (editingEvCtx) { e.preventDefault(); closeEventEditModal(); e._rcHandledEsc = true; return; }
+        if (markerPick.scope) { e.preventDefault(); cancelMarkerPick(false); e._rcHandledEsc = true; return; }
+      }
+      if (editingEvCtx) return;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
       if (document.getElementById("tab-cockpit").classList.contains("hidden")) return;
       if (e.code === "Space") { e.preventDefault(); live.mode === "recording" ? triggerDrop() : enterRecordingMode(false); }
@@ -6156,7 +6800,7 @@
         btnFocus.addEventListener("click", () => setFocusMode(!document.body.classList.contains("rc-focus")));
       }
       window.addEventListener("keydown", e => {
-        if (e.key === "Escape" && document.body.classList.contains("rc-focus")) {
+        if (e.key === "Escape" && !e._rcHandledEsc && document.body.classList.contains("rc-focus")) {
           setFocusMode(false);
         }
       });
