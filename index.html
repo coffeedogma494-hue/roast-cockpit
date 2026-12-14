@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.9.2</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.0</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -349,14 +349,18 @@
       <div id="finishPanel" class="hidden bg-[var(--card)] border-2 border-[var(--primary)] rounded-xl p-4 space-y-3">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <div class="flex items-center gap-2 flex-wrap">
-            <h3 class="text-sm font-bold">배출 완료 — 자동 생성 주요 리포트</h3>
+            <h3 id="finishPanelTitle" class="text-sm font-bold">배출 완료 — 자동 저장됨</h3>
+            <span id="finishAutoSavePill" class="text-[11px] px-2 py-0.5 rounded-full font-bold bg-[var(--success)]/15 text-[var(--success)] border border-[var(--success)]/40">✅ 자동 저장됨 · 수정 시 자동 덮어쓰기</span>
             <label class="inline-flex items-center gap-1 text-xs">
               <span class="text-[var(--muted-foreground)] font-medium">로그번호</span>
               <input id="inputBatchCode" type="text" value="" placeholder="R261209-0001" class="w-36 font-mono font-bold text-xs px-2 py-0.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums" title="고유 로그번호 (R + 년월일-4자리 일련번호 · 수정 시 다음 배치부터 이어서 증가)">
             </label>
             <span id="finishDiagBadge" class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)]"></span>
           </div>
-          <button id="btnResumeFromDrop" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold" title="배출이 잘못 감지되었을 때 기록을 그대로 이어갑니다">↩ 기록 이어하기</button>
+          <div class="flex items-center gap-1.5">
+            <button id="btnResumeFromDrop" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold" title="배출이 잘못 감지되었을 때 자동저장본을 취소하고 기록을 그대로 이어갑니다">↩ 기록 이어하기</button>
+            <button id="btnCloseFinishEdit" type="button" class="hidden text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold" title="수정을 마치고 패널을 닫습니다 (변경사항은 이미 덮어쓰기 저장됨)">닫기</button>
+          </div>
         </div>
         <div id="finishAutoSummary" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs"></div>
         <div id="finishEnvPreview" class="hidden text-[11px] text-[var(--muted-foreground)] bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 flex flex-wrap items-center gap-2"></div>
@@ -377,11 +381,12 @@
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
           <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer">
             <input id="chkAutoUploadReport" type="checkbox" checked="" class="accent-[var(--primary)]">
-            <span>저장 시 iCloud 자동 업로드 (미연결 시 복원 가능한 <strong>.json</strong> 자동 저장)</span>
+            <span>확정 시 iCloud 동기화 (미연결 시 복원 가능한 <strong>.json</strong> 자동 저장)</span>
           </label>
-          <div class="flex items-center gap-2">
-            <button id="btnCopyFinishReport" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition">리포트 복사</button>
-            <button id="btnSaveBatch" class="text-xs font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">배치 저장 + 자동 동기화</button>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnSaveBatchJSON" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] transition">💾 이 배치 JSON</button>
+            <button id="btnCopyFinishReport" type="button" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition">리포트 복사</button>
+            <button id="btnSaveBatch" type="button" class="text-xs font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">✅ 덮어쓰기 확정 + 닫기</button>
           </div>
         </div>
       </div>
@@ -407,6 +412,9 @@
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
             <span id="bridgeRawChannels" class="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">CH0: - · CH1: -</span>
+            <button id="btnEditLastBatch" type="button" class="hidden text-[11px] px-2 py-1 rounded-lg border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] font-semibold" title="이미 넘어간 직전 배치를 콕핏으로 바로 불러와 마킹·중량·메모를 수정하고 덮어씁니다">
+              ✏️ 직전 배치 수정
+            </button>
             <button id="btnToggleEnvDrawer" type="button" class="text-[11px] px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold" title="시작 프리셋 · 초기 가스/댐퍼 · 강제배기 · 드럼 RPM · 기온/습도/기상 · 투입 메모 설정">
               ⚡ 프리셋 · 환경·머신
             </button>
@@ -934,12 +942,46 @@
                 <div id="detailEnvBar" class="hidden flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px]"></div>
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
+                <button id="btnLoadBatchToCockpit" type="button" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90" title="이 배치를 콕핏 큰 차트로 불러와 마킹·중량·메모를 수정하고 원본에 덮어씁니다">🎛️ 콕핏에서 수정</button>
+                <button id="btnToggleDetailEdit" type="button" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">✏️ 정보 수정</button>
                 <button id="btnToggleMaster" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">마스터 지정</button>
                 <button id="btnExportDetailJSON" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)]">💾 JSON</button>
                 <button id="btnExportObsidian" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">Obsidian .md</button>
                 <button id="btnExportDetailCSV" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">상세 CSV</button>
                 <button id="btnDeleteBatch" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:opacity-80">삭제</button>
               </div>
+            </div>
+            <!-- Inline Quick Edit Panel for Saved Batch Info -->
+            <div id="detailEditPanel" class="hidden p-3 rounded-xl bg-[var(--background)] border border-[var(--primary)]/50 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-[var(--primary)]">✏️ 저장된 배치 정보 직접 수정 (저장 시 원본 덮어쓰기 + 자동 동기화)</span>
+                <button id="btnDetailEditCancel" type="button" class="text-[11px] px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">닫기</button>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                <label class="col-span-2 space-y-1">
+                  <span class="text-[11px] text-[var(--muted-foreground)] block">생두명</span>
+                  <input id="detailEditBeanName" type="text" class="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+                </label>
+                <label class="col-span-2 sm:col-span-1 space-y-1">
+                  <span class="text-[11px] text-[var(--muted-foreground)] block">고유 로그번호</span>
+                  <input id="detailEditBatchCode" type="text" class="w-full text-xs font-mono px-2 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+                </label>
+                <label class="space-y-1">
+                  <span class="text-[11px] text-[var(--muted-foreground)] block">투입 중량 (g)</span>
+                  <input id="detailEditChargeW" type="number" min="100" max="5000" step="10" class="w-full text-xs font-mono px-2 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] tabular-nums">
+                </label>
+                <label class="space-y-1">
+                  <span class="text-[11px] text-[var(--muted-foreground)] block">배출 중량 (g)</span>
+                  <input id="detailEditDropW" type="number" min="0" max="5000" step="5" class="w-full text-xs font-mono px-2 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] tabular-nums">
+                </label>
+                <div class="flex items-end">
+                  <button id="btnDetailEditSave" type="button" class="w-full text-xs font-bold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">💾 덮어쓰기</button>
+                </div>
+              </div>
+              <label class="block space-y-1">
+                <span class="text-[11px] text-[var(--muted-foreground)] block">배출 후 메모</span>
+                <input id="detailEditNotes" type="text" placeholder="향미·배출 상태·색도 메모" class="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+              </label>
             </div>
             <div id="detailMetricsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs"></div>
             <div id="detailPickBanner" class="hidden flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold shadow-sm">
@@ -2233,6 +2275,11 @@
       autoDropCooldownUntil: 0,
       isAutoStarted: false,
       hoverX: null,
+      savedBatchId: null,
+      savedLotId: null,
+      savedLotDeductedG: 0,
+      isEditingExisting: false,
+      overwriteTimer: null,
     };
 
     function formatGasShort(val) {
@@ -2752,6 +2799,7 @@
 
     // INSTANT REACTION: Enter Monitor (Data Collection) Mode immediately
     function enterMonitorMode() {
+      flushAndDetachSavedLiveBatch();
       live.chargeTemp = parseFloat(document.getElementById("inputChargeTemp").value) || 158;
       live.chargeWeight = parseFloat(document.getElementById("inputChargeWeight").value) || 1000;
       const isWS = sensorCfg.source === "ws";
@@ -2787,12 +2835,14 @@
         ""
       );
       renderLiveUI(); // Immediate 0ms visual feedback!
+      updateEditLastBatchBtn();
       startLoop();
       showToast(isWS ? "Phidget 1048 실시간 수집(ON) 시작" : "데이터 수집 모드(ON) 즉시 시작");
     }
 
     // INSTANT REACTION: Enter Recording Mode immediately
     function enterRecordingMode(isAuto = false, reason = "", backfillPts = null) {
+      flushAndDetachSavedLiveBatch();
       live.chargeTemp = parseFloat(document.getElementById("inputChargeTemp").value) || 158;
       live.chargeWeight = parseFloat(document.getElementById("inputChargeWeight").value) || 1000;
       const isWS = sensorCfg.source === "ws";
@@ -2846,6 +2896,7 @@
       document.getElementById("finishPanel").classList.add("hidden");
       hideStatusBanner();
       renderLiveUI(); // Immediate 0ms visual feedback!
+      updateEditLastBatchBtn();
       startLoop();
       showToast(reason ? `${reason} → 기록 모드(REC) 전환!` : "기록 모드(REC) 즉시 시작!");
     }
@@ -2861,24 +2912,41 @@
         addEvent("DROP", "배출");
       }
       live.mode = "dropped";
+      live.isEditingExisting = false;
+      live.savedBatchId = null;
+      live.savedLotId = null;
+      live.savedLotDeductedG = 0;
       stopLoop();
       hideStatusBanner();
       const defaultDrop = Math.round(live.chargeWeight * 0.855);
       document.getElementById("inputDropWeight").value = defaultDrop;
+      const notesEl = document.getElementById("inputRoastNotes");
+      if (notesEl) notesEl.value = "";
       const codeInp = document.getElementById("inputBatchCode");
       if (codeInp) codeInp.value = peekNextBatchCode(new Date());
       updateFinishPreview();
       const panel = document.getElementById("finishPanel");
       panel.classList.remove("hidden");
       renderLiveUI();
+
+      // Instant fast auto-save on DROP (subsequent cockpit edits overwrite this exact batch in place!)
+      upsertSavedLiveBatch({ reason: "auto_drop_save", silent: true, allowPrompt: false });
+
       if (isAuto) {
         const why = opts.reason ? ` · ${opts.reason}` : "";
-        showToast(`🔥 배출(DROP) 자동 감지 (${opts.peakPt.bt.toFixed(1)}°C / ${fmtMMSS(opts.peakPt.t)}${why})`);
+        showToast(`🔥 배출 감지 & 즉시 자동저장 (${codeInp?.value || ""}${why}) — 지금 수정하면 자동 덮어쓰기 됩니다`);
+      } else {
+        showToast(`✅ 배출 완료 & 즉시 자동저장 (${codeInp?.value || ""}) — 지금 수정하면 자동 덮어쓰기 됩니다`);
       }
     }
 
     function resumeFromDrop() {
       if (live.mode !== "dropped") return;
+      if (live.isEditingExisting) {
+        document.getElementById("finishPanel").classList.add("hidden");
+        return;
+      }
+      rollbackAutoSavedBatch();
       live.events = live.events.filter(e => e.type !== "DROP");
       if (Array.isArray(live.lastAutoDropTail) && live.lastAutoDropTail.length) {
         live.points.push(...live.lastAutoDropTail);
@@ -2891,17 +2959,21 @@
       document.getElementById("finishPanel").classList.add("hidden");
       renderTimeline();
       renderLiveUI();
+      updateEditLastBatchBtn();
       startLoop();
-      showToast("↩ 배출 취소 — 로스팅 기록 이어갑니다 (25초간 자동배출 대기)");
+      showToast("↩ 배출 취소 (자동저장본 롤백) — 로스팅 기록 이어갑니다");
     }
 
     function stopAll() {
+      flushAndDetachSavedLiveBatch();
       stopLoop();
       live.mode = "off";
       live.hopperDropped = false;
       live.isAutoStarted = false;
+      document.getElementById("finishPanel").classList.add("hidden");
       hideStatusBanner();
       renderLiveUI();
+      updateEditLastBatchBtn();
       showToast("수집/기록 중지 (OFF)");
     }
 
@@ -4504,7 +4576,12 @@
         live.events.sort((a, b) => a.t - b.t);
         renderTimeline();
         renderLiveUI();
-        if (live.mode === "dropped") updateFinishPreview();
+        if (live.mode === "dropped") {
+          updateFinishPreview();
+          if (live.savedBatchId) {
+            upsertSavedLiveBatch({ reason: "cockpit_marker_edit", silent: true, allowPrompt: false });
+          }
+        }
       } else if (scope === "detail") {
         const b = store.batches.find(x => x.id === selectedBatchId);
         if (b) {
@@ -5483,36 +5560,349 @@
       );
     }
 
-    async function saveCurrentBatch() {
-      const lotId = document.getElementById("selectLot").value;
-      const linkedLot = lotId ? store.lots.find(l => l.id === lotId) : null;
-      const batch = buildDraftBatchObj();
-      commitBatchSeqFromCode(batch.batch_code);
-      store.batches.unshift(batch);
-      if (linkedLot) {
-        linkedLot.remaining_weight_g = Math.max(0, linkedLot.remaining_weight_g - live.chargeWeight);
+    function applyEnvToInputs(env) {
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = v != null ? String(v) : "";
+      };
+      setVal("inputInitGas", env?.init_gas);
+      setVal("inputInitDamper", env?.init_damper);
+      setVal("inputInitExhaust", env?.exhaust);
+      setVal("inputDrumRpm", env?.drum_rpm);
+      setVal("inputAmbientTemp", env?.ambient_temp_c);
+      setVal("inputAmbientHumidity", env?.humidity_pct);
+      setVal("selectWeather", env?.weather || "");
+      setVal("inputGreenMoisture", env?.green_moisture_pct);
+      setVal("inputGreenDensity", env?.green_density);
+      setVal("inputPreRoastMemo", env?.pre_memo);
+      if (typeof updateEnvSummaryPill === "function") updateEnvSummaryPill();
+    }
+
+    function activateTab(target) {
+      cancelMarkerPick(true);
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        const active = b.dataset.tab === target;
+        b.className = `tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] ${active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--card)] text-[var(--foreground)]"}`;
+      });
+      ["cockpit", "history", "inventory", "report"].forEach(id => {
+        document.getElementById("tab-" + id)?.classList.toggle("hidden", id !== target);
+      });
+      if (target === "history") renderHistory();
+      if (target === "cockpit") renderLiveUI();
+      if (target === "report") renderReport();
+    }
+
+    function updateEditLastBatchBtn() {
+      const btn = document.getElementById("btnEditLastBatch");
+      if (!btn) return;
+      const latest = store.batches[0];
+      const canShow = Boolean(latest) && live.mode !== "recording";
+      btn.classList.toggle("hidden", !canShow);
+      if (canShow) {
+        const isCurrentlyLoaded = live.mode === "dropped" && live.savedBatchId === latest.id;
+        btn.textContent = isCurrentlyLoaded
+          ? `✏️ 현재 수정중 (${latest.batch_code})`
+          : `✏️ 직전 수정 (${latest.batch_code})`;
       }
+    }
+
+    function updateFinishSaveBadge(batch, wasOverwrite = false) {
+      const titleEl = document.getElementById("finishPanelTitle");
+      const pillEl = document.getElementById("finishAutoSavePill");
+      const resumeBtn = document.getElementById("btnResumeFromDrop");
+      const closeBtn = document.getElementById("btnCloseFinishEdit");
+      const saveBtn = document.getElementById("btnSaveBatch");
+      const nowStr = fmtLocalTime(new Date());
+
+      if (titleEl) {
+        titleEl.textContent = live.isEditingExisting
+          ? `기존 배치 수정 중 — ${batch?.bean_name || ""}`
+          : "배출 완료 — 자동 저장됨";
+      }
+      if (pillEl) {
+        pillEl.textContent = live.isEditingExisting
+          ? `✏️ 원본 덮어쓰기 반영 (${nowStr})`
+          : (wasOverwrite
+            ? `✅ 덮어쓰기 반영됨 (${nowStr}) · 중복 저장 없음`
+            : `✅ 자동 저장됨 (${nowStr}) · 여기서 수정하면 자동 덮어쓰기`);
+      }
+      if (resumeBtn) resumeBtn.classList.toggle("hidden", !!live.isEditingExisting);
+      if (closeBtn) closeBtn.classList.toggle("hidden", !live.isEditingExisting);
+      if (saveBtn) {
+        saveBtn.textContent = live.isEditingExisting
+          ? "✅ 수정 확정 + 동기화"
+          : "✅ 덮어쓰기 확정 + 닫기";
+      }
+    }
+
+    function applyLotInventoryDelta(newLotId, newChargeW) {
+      // Refund previously deducted weight from savedLotId
+      if (live.savedLotId && live.savedLotDeductedG > 0) {
+        const oldLot = store.lots.find(l => l.id === live.savedLotId);
+        if (oldLot) {
+          oldLot.remaining_weight_g = Math.min(
+            oldLot.initial_weight_g || Infinity,
+            (oldLot.remaining_weight_g || 0) + live.savedLotDeductedG
+          );
+        }
+      }
+      live.savedLotId = null;
+      live.savedLotDeductedG = 0;
+
+      // Deduct new weight from newLotId
+      if (newLotId && newChargeW > 0) {
+        const nextLot = store.lots.find(l => l.id === newLotId);
+        if (nextLot) {
+          nextLot.remaining_weight_g = Math.max(0, (nextLot.remaining_weight_g || 0) - newChargeW);
+          live.savedLotId = nextLot.id;
+          live.savedLotDeductedG = newChargeW;
+        }
+      }
+    }
+
+    async function upsertSavedLiveBatch({ reason = "auto_drop_save", silent = true, allowPrompt = false, forceJsonFallback = false } = {}) {
+      if (live.overwriteTimer) {
+        clearTimeout(live.overwriteTimer);
+        live.overwriteTimer = null;
+      }
+      const lotId = document.getElementById("selectLot")?.value || "";
+      const draft = buildDraftBatchObj();
+      draft.lot_id = lotId || null;
+
+      let targetBatch = null;
+      let wasOverwrite = false;
+
+      if (live.savedBatchId) {
+        const idx = store.batches.findIndex(x => x.id === live.savedBatchId);
+        if (idx >= 0) {
+          const prev = store.batches[idx];
+          if (!live.isEditingExisting || live.savedLotId !== (lotId || null) || live.savedLotDeductedG !== draft.charge_weight_g) {
+            applyLotInventoryDelta(lotId, draft.charge_weight_g);
+          }
+          commitBatchSeqFromCode(draft.batch_code);
+          targetBatch = {
+            ...prev,
+            batch_code: draft.batch_code,
+            bean_name: draft.bean_name,
+            charge_weight_g: draft.charge_weight_g,
+            charge_temp_c: draft.charge_temp_c,
+            drop_weight_g: draft.drop_weight_g,
+            loss_rate_pct: draft.loss_rate_pct,
+            unit_cost_krw: draft.unit_cost_krw != null ? draft.unit_cost_krw : prev.unit_cost_krw,
+            lot_id: draft.lot_id,
+            env: draft.env,
+            roast_notes: draft.roast_notes,
+            points: draft.points,
+            events: draft.events,
+            metrics: draft.metrics,
+          };
+          store.batches[idx] = targetBatch;
+          wasOverwrite = true;
+        }
+      }
+
+      if (!targetBatch) {
+        commitBatchSeqFromCode(draft.batch_code);
+        applyLotInventoryDelta(lotId, draft.charge_weight_g);
+        store.batches.unshift(draft);
+        targetBatch = draft;
+        live.savedBatchId = draft.id;
+        selectedBatchId = draft.id;
+      }
+
       saveStore();
       renderSelectors();
       renderHistory();
       renderInventory();
       renderReport();
-      document.getElementById("finishPanel").classList.add("hidden");
+      updateEditLastBatchBtn();
+      updateFinishSaveBadge(targetBatch, wasOverwrite);
 
-      const autoUpload = document.getElementById("chkAutoUploadReport")?.checked;
-      if (autoUpload) {
-        const res = await syncRoastData({ latestBatch: batch, reason: "batch_save", silent: false, allowPrompt: true });
-        if (res.ok) {
-          if (res.via === "bridge") {
-            showToast(`배치 저장 완료 (${batch.batch_code}) — M1 iCloud 자동 전송 중...`);
-          }
-          return;
+      const res = await syncRoastData({ latestBatch: targetBatch, reason, silent, allowPrompt });
+      if (forceJsonFallback && !res.ok) {
+        exportBatchJSON(targetBatch);
+        return { batch: targetBatch, wasOverwrite, syncRes: res, downloadedJson: true };
+      }
+      return { batch: targetBatch, wasOverwrite, syncRes: res, downloadedJson: false };
+    }
+
+    function scheduleLiveBatchOverwrite() {
+      if (live.mode !== "dropped" || !live.savedBatchId) return;
+      updateFinishPreview();
+      if (live.overwriteTimer) clearTimeout(live.overwriteTimer);
+      live.overwriteTimer = setTimeout(() => {
+        live.overwriteTimer = null;
+        if (live.mode === "dropped" && live.savedBatchId) {
+          upsertSavedLiveBatch({ reason: "live_edit", silent: true, allowPrompt: false });
         }
-        exportBatchJSON(batch);
-        showToast(`배치 저장 + JSON 파일 자동 백업 완료 (${batch.batch_code})`);
+      }, 350);
+    }
+
+    function flushAndDetachSavedLiveBatch() {
+      if (live.overwriteTimer) {
+        clearTimeout(live.overwriteTimer);
+        live.overwriteTimer = null;
+        if (live.mode === "dropped" && live.savedBatchId) {
+          upsertSavedLiveBatch({ reason: "live_edit_flush", silent: true, allowPrompt: false });
+        }
+      }
+      live.savedBatchId = null;
+      live.savedLotId = null;
+      live.savedLotDeductedG = 0;
+      live.isEditingExisting = false;
+    }
+
+    function rollbackAutoSavedBatch() {
+      if (live.overwriteTimer) {
+        clearTimeout(live.overwriteTimer);
+        live.overwriteTimer = null;
+      }
+      if (!live.savedBatchId) return;
+      const targetId = live.savedBatchId;
+      applyLotInventoryDelta("", 0);
+      store.batches = store.batches.filter(x => x.id !== targetId);
+      if (selectedBatchId === targetId) selectedBatchId = store.batches[0]?.id || null;
+      live.savedBatchId = null;
+      live.isEditingExisting = false;
+      saveStore();
+      renderSelectors();
+      renderHistory();
+      renderInventory();
+      renderReport();
+      updateEditLastBatchBtn();
+      syncRoastData({ reason: "auto_drop_rollback", silent: true });
+    }
+
+    function loadBatchIntoCockpitForEdit(batchId) {
+      const b = store.batches.find(x => x.id === batchId);
+      if (!b) return;
+      if (live.mode === "recording") {
+        showToast("현재 로스팅 기록(REC) 중입니다. 배출 또는 중지 후 과거 배치를 불러오세요.");
         return;
       }
-      showToast(`배치 저장 완료 (${batch.batch_code})`);
+      if (live.overwriteTimer) {
+        clearTimeout(live.overwriteTimer);
+        live.overwriteTimer = null;
+        if (live.mode === "dropped" && live.savedBatchId) {
+          upsertSavedLiveBatch({ reason: "live_edit_flush", silent: true, allowPrompt: false });
+        }
+      }
+      stopLoop();
+      hideStatusBanner();
+      cancelMarkerPick(true);
+
+      live.mode = "dropped";
+      live.isEditingExisting = true;
+      live.savedBatchId = b.id;
+      live.savedLotId = b.lot_id || null;
+      live.savedLotDeductedG = b.lot_id ? (b.charge_weight_g || 0) : 0;
+      live.points = Array.isArray(b.points) ? b.points.map(p => ({ ...p })) : [];
+      live.events = Array.isArray(b.events) ? b.events.map(ev => ({ ...ev })) : [];
+      ensureEventIds(live.events);
+      const lastPt = live.points.length ? live.points[live.points.length - 1] : null;
+      live.roastT = lastPt ? lastPt.t : 0;
+      live.bt = lastPt ? lastPt.bt : (b.charge_temp_c || 158);
+      live.et = lastPt ? lastPt.et : live.bt + 20;
+      live.chargeWeight = b.charge_weight_g || 1000;
+      live.chargeTemp = b.charge_temp_c || 158;
+      live.hoverX = null;
+
+      document.getElementById("inputBeanName").value = b.bean_name || "";
+      document.getElementById("inputChargeWeight").value = b.charge_weight_g || 1000;
+      document.getElementById("inputChargeTemp").value = b.charge_temp_c || 158;
+      const lotSel = document.getElementById("selectLot");
+      if (lotSel) lotSel.value = b.lot_id || "";
+      document.getElementById("inputBatchCode").value = b.batch_code || "";
+      document.getElementById("inputDropWeight").value = b.drop_weight_g || Math.round((b.charge_weight_g || 1000) * 0.855);
+      document.getElementById("inputRoastNotes").value = b.roast_notes || "";
+      applyEnvToInputs(b.env || null);
+
+      activateTab("cockpit");
+      document.getElementById("finishPanel").classList.remove("hidden");
+      updateFinishPreview();
+      updateFinishSaveBadge(b, true);
+      renderTimeline();
+      renderLiveUI();
+      updateEditLastBatchBtn();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      showToast(`🎛️ [${b.batch_code} · ${b.bean_name}] 콕핏으로 불러왔습니다 — 수정 시 원본에 자동 덮어쓰기 됩니다`);
+    }
+
+    function openDetailInlineEdit(show) {
+      const panel = document.getElementById("detailEditPanel");
+      if (!panel) return;
+      if (!show) {
+        panel.classList.add("hidden");
+        return;
+      }
+      const b = store.batches.find(x => x.id === selectedBatchId);
+      if (!b) return;
+      document.getElementById("detailEditBeanName").value = b.bean_name || "";
+      document.getElementById("detailEditBatchCode").value = b.batch_code || "";
+      document.getElementById("detailEditChargeW").value = b.charge_weight_g || 1000;
+      document.getElementById("detailEditDropW").value = b.drop_weight_g || 0;
+      document.getElementById("detailEditNotes").value = b.roast_notes || "";
+      panel.classList.remove("hidden");
+    }
+
+    function saveDetailInlineEdit() {
+      const b = store.batches.find(x => x.id === selectedBatchId);
+      if (!b) return;
+      const nextName = document.getElementById("detailEditBeanName").value.trim() || b.bean_name || "이름 없는 배치";
+      const nextCode = document.getElementById("detailEditBatchCode").value.trim() || b.batch_code;
+      const nextChargeW = parseFloat(document.getElementById("detailEditChargeW").value) || b.charge_weight_g || 1000;
+      const nextDropW = parseFloat(document.getElementById("detailEditDropW").value) || 0;
+      const nextNotes = document.getElementById("detailEditNotes").value.trim();
+
+      b.bean_name = nextName;
+      b.batch_code = nextCode;
+      b.charge_weight_g = nextChargeW;
+      b.drop_weight_g = nextDropW;
+      b.roast_notes = nextNotes;
+      b.metrics = calcMetrics(b.points, b.events, nextChargeW, nextDropW);
+      b.loss_rate_pct = b.metrics.loss_rate_pct;
+      commitBatchSeqFromCode(nextCode);
+
+      saveStore();
+      openDetailInlineEdit(false);
+      renderSelectors();
+      renderHistory();
+      renderBatchDetail();
+      renderReport();
+      updateEditLastBatchBtn();
+      syncRoastData({ latestBatch: b, reason: "detail_info_edit", silent: false });
+      showToast(`✅ [${b.batch_code}] 배치 정보 덮어쓰기 완료`);
+    }
+
+    async function saveCurrentBatch() {
+      const autoUpload = document.getElementById("chkAutoUploadReport")?.checked;
+      const { batch, wasOverwrite, syncRes, downloadedJson } = await upsertSavedLiveBatch({
+        reason: wasOverwriteReason(),
+        silent: false,
+        allowPrompt: Boolean(autoUpload),
+        forceJsonFallback: Boolean(autoUpload),
+      });
+      document.getElementById("finishPanel").classList.add("hidden");
+
+      if (autoUpload && syncRes.ok) {
+        if (syncRes.via === "bridge") {
+          showToast(wasOverwrite
+            ? `✅ 덮어쓰기 확정 (${batch.batch_code}) — M1 iCloud 자동 동기화 중...`
+            : `배치 저장 완료 (${batch.batch_code}) — M1 iCloud 자동 전송 중...`);
+        }
+        return;
+      }
+      if (downloadedJson) {
+        showToast(`✅ 덮어쓰기 확정 + JSON 파일 백업 완료 (${batch.batch_code})`);
+        return;
+      }
+      showToast(wasOverwrite
+        ? `✅ 배치 덮어쓰기 확정 완료 (${batch.batch_code})`
+        : `배치 저장 완료 (${batch.batch_code})`);
+    }
+
+    function wasOverwriteReason() {
+      return live.isEditingExisting ? "existing_batch_overwrite" : "batch_save";
     }
 
     // ==================== HISTORY, MULTI-COMPARE, ALOG, INVENTORY ====================
@@ -5737,6 +6127,7 @@
     }
 
     function renderHistory() {
+      updateEditLastBatchBtn();
       // Prune deleted batch IDs from compareIds
       compareIds = compareIds.filter(id => store.batches.some(b => b.id === id));
       const palette = getComparePalette();
@@ -6484,24 +6875,65 @@
       if (e.target.id === "eventEditModal") closeEventEditModal();
     });
 
-    document.getElementById("inputDropWeight").addEventListener("input", updateFinishPreview);
+    [
+      "inputDropWeight", "inputRoastNotes", "inputBatchCode",
+      "inputBeanName", "inputChargeWeight", "inputChargeTemp",
+      "inputInitGas", "inputInitDamper", "inputInitExhaust", "inputDrumRpm",
+      "inputAmbientTemp", "inputAmbientHumidity", "inputGreenMoisture", "inputGreenDensity", "inputPreRoastMemo",
+    ].forEach(id => {
+      document.getElementById(id)?.addEventListener("input", scheduleLiveBatchOverwrite);
+    });
+    ["selectLot", "selectWeather"].forEach(id => {
+      document.getElementById(id)?.addEventListener("change", scheduleLiveBatchOverwrite);
+    });
+
     document.getElementById("btnSaveBatch").addEventListener("click", saveCurrentBatch);
+    document.getElementById("btnSaveBatchJSON")?.addEventListener("click", async () => {
+      const { batch } = await upsertSavedLiveBatch({ reason: "finish_json_export", silent: true, allowPrompt: false });
+      exportBatchJSON(batch);
+      showToast(`💾 배치 JSON 저장 완료 (${batch.batch_code})`);
+    });
+    document.getElementById("btnCloseFinishEdit")?.addEventListener("click", () => {
+      if (live.overwriteTimer) {
+        clearTimeout(live.overwriteTimer);
+        live.overwriteTimer = null;
+        if (live.mode === "dropped" && live.savedBatchId) {
+          upsertSavedLiveBatch({ reason: "live_edit_close", silent: true, allowPrompt: false });
+        }
+      }
+      document.getElementById("finishPanel").classList.add("hidden");
+      showToast("수정 패널을 닫았습니다 (변경사항은 원본에 반영 완료)");
+    });
+    document.getElementById("btnEditLastBatch")?.addEventListener("click", () => {
+      const latest = store.batches[0];
+      if (!latest) return;
+      if (live.mode === "dropped" && live.savedBatchId === latest.id) {
+        document.getElementById("finishPanel").classList.remove("hidden");
+        document.getElementById("finishPanel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+      }
+      loadBatchIntoCockpitForEdit(latest.id);
+    });
+    document.getElementById("btnLoadBatchToCockpit")?.addEventListener("click", () => {
+      if (selectedBatchId) loadBatchIntoCockpitForEdit(selectedBatchId);
+    });
+    document.getElementById("btnToggleDetailEdit")?.addEventListener("click", () => {
+      const panel = document.getElementById("detailEditPanel");
+      openDetailInlineEdit(panel?.classList.contains("hidden"));
+    });
+    document.getElementById("btnDetailEditCancel")?.addEventListener("click", () => openDetailInlineEdit(false));
+    document.getElementById("btnDetailEditSave")?.addEventListener("click", saveDetailInlineEdit);
+    ["detailEditBeanName", "detailEditBatchCode", "detailEditChargeW", "detailEditDropW", "detailEditNotes"].forEach(id => {
+      document.getElementById(id)?.addEventListener("keydown", e => {
+        if (e.key === "Enter") { e.preventDefault(); saveDetailInlineEdit(); }
+      });
+    });
+
     document.getElementById("btnResumeFromDrop").addEventListener("click", resumeFromDrop);
     document.getElementById("selectGhost").addEventListener("change", renderLiveUI);
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        cancelMarkerPick(true);
-        const target = btn.dataset.tab;
-        document.querySelectorAll(".tab-btn").forEach(b => {
-          const active = b.dataset.tab === target;
-          b.className = `tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] ${active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--card)] text-[var(--foreground)]"}`;
-        });
-        ["cockpit", "history", "inventory", "report"].forEach(id => document.getElementById("tab-" + id).classList.toggle("hidden", id !== target));
-        if (target === "history") renderHistory();
-        if (target === "cockpit") renderLiveUI();
-        if (target === "report") renderReport();
-      });
+      btn.addEventListener("click", () => activateTab(btn.dataset.tab));
     });
 
     document.getElementById("batchList").addEventListener("change", e => {
@@ -6526,6 +6958,7 @@
       const btn = e.target.closest(".batch-item");
       if (!btn) return;
       cancelMarkerPick(true);
+      openDetailInlineEdit(false);
       markerPick.detailHoverX = null;
       selectedBatchId = btn.dataset.batch;
       historyViewMode = "single";
