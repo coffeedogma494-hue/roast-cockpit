@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.9</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.9.1</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -1927,13 +1927,18 @@
           btn.className = "text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-[var(--success)] text-[var(--primary-foreground)] hover:opacity-90 transition";
           btn.title = `M1 브릿지 무인 자동저장 활성\n경로: ${bridge.sync.dir}${tsStr ? `\n마지막 동기화: ${tsStr}` : ""}\n클릭: 즉시 동기화 + Finder 폴더 열기`;
         } else if (typeof syncDirHandle !== "undefined" && syncDirHandle) {
+          const tsStr = fmtTs(typeof lastBrowserSyncTs !== "undefined" ? lastBrowserSyncTs : null);
           btn.textContent = `☁️ ${syncDirHandle.name} 연결됨`;
           btn.className = "text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-[var(--success)] text-[var(--primary-foreground)] hover:opacity-90 transition";
-          btn.title = `브라우저 폴더 연결됨 (${syncDirHandle.name}/ROAST_COCKPIT_v2)`;
+          btn.title = `브라우저 폴더 연결됨 (${syncDirHandle.name}/ROAST_COCKPIT_v2)${tsStr ? `\n마지막 동기화: ${tsStr}` : ""}\n클릭: 즉시 동기화 · Shift+클릭: 다른 폴더 선택`;
+        } else if (typeof rememberedDirHandle !== "undefined" && rememberedDirHandle) {
+          btn.textContent = `☁️ ${rememberedDirHandle.name} 재연결`;
+          btn.className = "text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-[var(--warning)] text-[var(--warning)] bg-[var(--warning)]/10 hover:opacity-90 transition";
+          btn.title = `기억된 폴더 [${rememberedDirHandle.name}]에 원클릭 권한 허용 후 바로 재연결합니다\nShift+클릭: 다른 폴더 새로 선택`;
         } else {
           btn.textContent = "☁️ iCloud";
           btn.className = "text-[11px] font-semibold px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition";
-          btn.title = "M1 브릿지 연결 시 iCloud Drive/ROAST_COCKPIT_v2에 완전 무인 자동 저장됩니다 (미연결 시 Chrome 폴더 직접 연결)";
+          btn.title = "M1 브릿지 연결 시 iCloud Drive/ROAST_COCKPIT_v2에 완전 무인 자동 저장됩니다 (미연결 시 Chrome 폴더 직접 연결 및 기억)";
         }
       }
 
@@ -5118,7 +5123,74 @@
     }
 
     // ==================== iCLOUD / LOCAL FOLDER AUTO-SYNC ENGINE ====================
+    const SYNC_IDB_NAME = "roast_cockpit_sync_idb_v1";
+    const SYNC_IDB_STORE = "handles";
+    const SYNC_IDB_KEY = "syncDir";
     let syncDirHandle = null;
+    let rememberedDirHandle = null;
+    let lastBrowserSyncTs = null;
+
+    function openSyncHandleDB() {
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) { reject(new Error("IndexedDB unavailable")); return; }
+        const req = indexedDB.open(SYNC_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(SYNC_IDB_STORE)) {
+            db.createObjectStore(SYNC_IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error("IndexedDB open failed"));
+      });
+    }
+
+    async function saveRememberedDirHandle(handle) {
+      rememberedDirHandle = handle || null;
+      try {
+        const db = await openSyncHandleDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(SYNC_IDB_STORE, "readwrite");
+          if (handle) tx.objectStore(SYNC_IDB_STORE).put(handle, SYNC_IDB_KEY);
+          else tx.objectStore(SYNC_IDB_STORE).delete(SYNC_IDB_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      } catch (_) {}
+    }
+
+    async function loadRememberedDirHandle() {
+      try {
+        const db = await openSyncHandleDB();
+        const handle = await new Promise((resolve, reject) => {
+          const tx = db.transaction(SYNC_IDB_STORE, "readonly");
+          const req = tx.objectStore(SYNC_IDB_STORE).get(SYNC_IDB_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+        db.close();
+        return handle;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function initRememberedSyncFolder() {
+      if (!window.showDirectoryPicker) return;
+      const handle = await loadRememberedDirHandle();
+      if (!handle) return;
+      rememberedDirHandle = handle;
+      try {
+        if (typeof handle.queryPermission === "function") {
+          const perm = await handle.queryPermission({ mode: "readwrite" });
+          if (perm === "granted") {
+            syncDirHandle = handle;
+          }
+        }
+      } catch (_) {}
+      updateSyncBadgeUI();
+    }
 
     function buildBatchMarkdown(b) {
       const m = b.metrics;
@@ -5196,7 +5268,7 @@
       return "\uFEFF" + [header, ...rows].join("\n");
     }
 
-    async function syncRoastData({ latestBatch = null, reason = "auto", silent = false } = {}) {
+    async function syncRoastData({ latestBatch = null, reason = "auto", silent = false, allowPrompt = false } = {}) {
       // Priority 1: M1 Phidget Bridge unattended iCloud Drive auto-sync (survives reloads & works in Safari/PWA)
       if (isBridgeAutoSyncReady()) {
         bridge.lastSyncSilent = !!silent;
@@ -5214,9 +5286,18 @@
         if (sent) return { ok: true, via: "bridge" };
       }
 
-      // Priority 2: Browser File System Access API connected folder (Chrome/Edge)
+      // Priority 2: Browser File System Access API connected folder (or remembered IndexedDB folder on user gesture)
+      if (!syncDirHandle && rememberedDirHandle && allowPrompt && typeof rememberedDirHandle.requestPermission === "function") {
+        try {
+          const perm = await rememberedDirHandle.requestPermission({ mode: "readwrite" });
+          if (perm === "granted") {
+            syncDirHandle = rememberedDirHandle;
+            updateSyncBadgeUI();
+          }
+        } catch (_) {}
+      }
       if (syncDirHandle) {
-        const ok = await syncToConnectedFolder(latestBatch);
+        const ok = await syncToConnectedFolder(latestBatch, silent);
         if (ok) {
           if (!silent) showToast(`☁️ [${syncDirHandle.name}/ROAST_COCKPIT_v2] 리포트 자동 업로드 완료!`);
           return { ok: true, via: "browser_folder" };
@@ -5225,7 +5306,7 @@
       return { ok: false, via: "none" };
     }
 
-    async function connectSyncFolder() {
+    async function connectSyncFolder(forcePick = false) {
       if (isBridgeAutoSyncReady()) {
         await syncRoastData({ latestBatch: store.batches[0] || null, reason: "manual_sync", silent: false });
         sendBridgeCmd({ cmd: "open_sync_folder" });
@@ -5235,11 +5316,39 @@
         showToast("M1 브릿지를 연결하면 Safari에서도 iCloud 무인 자동저장됩니다. (미연결 시 .md 자동 다운로드)");
         return;
       }
+
+      // One-click reconnect to IndexedDB remembered folder (without Shift)
+      if (!forcePick && !syncDirHandle && rememberedDirHandle) {
+        try {
+          const perm = typeof rememberedDirHandle.requestPermission === "function"
+            ? await rememberedDirHandle.requestPermission({ mode: "readwrite" })
+            : "granted";
+          if (perm === "granted") {
+            syncDirHandle = rememberedDirHandle;
+            updateSyncBadgeUI();
+            const ok = await syncToConnectedFolder(store.batches[0] || null, false);
+            if (ok) showToast(`☁️ [${syncDirHandle.name}/ROAST_COCKPIT_v2] 원클릭 재연결 & 동기화 완료!`);
+            return;
+          }
+        } catch (_) {
+          // Handle may be stale/moved — fall through to directory picker
+        }
+      }
+
+      // Already connected browser folder: click syncs immediately, Shift+click picks a new folder
+      if (!forcePick && syncDirHandle) {
+        const ok = await syncToConnectedFolder(store.batches[0] || null, false);
+        if (ok) showToast(`☁️ [${syncDirHandle.name}/ROAST_COCKPIT_v2] 즉시 동기화 완료! (폴더 변경: Shift+클릭)`);
+        return;
+      }
+
       try {
-        syncDirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        const picked = await window.showDirectoryPicker({ mode: "readwrite" });
+        syncDirHandle = picked;
+        await saveRememberedDirHandle(picked);
         updateSyncBadgeUI();
-        await syncToConnectedFolder(store.batches[0] || null);
-        showToast(`☁️ [${syncDirHandle.name}/ROAST_COCKPIT_v2] 폴더 연결 및 동기화 완료!`);
+        const ok = await syncToConnectedFolder(store.batches[0] || null, false);
+        if (ok) showToast(`☁️ [${syncDirHandle.name}/ROAST_COCKPIT_v2] 폴더 연결·기억 및 동기화 완료!`);
       } catch (err) {
         if (err && err.name !== "AbortError") {
           showToast("폴더 연결 실패(독립 브라우저 창에서 열어주세요): " + err.message);
@@ -5254,9 +5363,19 @@
       await w.close();
     }
 
-    async function syncToConnectedFolder(latestBatch) {
+    async function syncToConnectedFolder(latestBatch, silent = false) {
       if (!syncDirHandle) return false;
       try {
+        if (typeof syncDirHandle.queryPermission === "function") {
+          const perm = await syncDirHandle.queryPermission({ mode: "readwrite" });
+          if (perm !== "granted") {
+            rememberedDirHandle = syncDirHandle;
+            syncDirHandle = null;
+            updateSyncBadgeUI();
+            if (!silent) showToast(`☁️ [${rememberedDirHandle.name}] 권한이 만료되었습니다. 상단 버튼을 눌러 원클릭 재연결하세요.`);
+            return false;
+          }
+        }
         const appDir = await syncDirHandle.getDirectoryHandle("ROAST_COCKPIT_v2", { create: true });
         const reportsDir = await appDir.getDirectoryHandle("reports", { create: true });
         const exportsDir = await appDir.getDirectoryHandle("exports", { create: true });
@@ -5267,9 +5386,11 @@
           await writeTextFile(reportsDir, `${latestBatch.roast_date}_${latestBatch.batch_code}_리포트.md`, md);
         }
         await writeTextFile(exportsDir, "ecount_latest.csv", buildEcountCSVText(store.batches));
+        lastBrowserSyncTs = Math.round(Date.now() / 1000);
+        updateSyncBadgeUI();
         return true;
       } catch (err) {
-        showToast("폴더 자동 업로드 오류: " + err.message);
+        if (!silent) showToast("폴더 자동 업로드 오류: " + err.message);
         return false;
       }
     }
@@ -5362,7 +5483,7 @@
 
       const autoUpload = document.getElementById("chkAutoUploadReport")?.checked;
       if (autoUpload) {
-        const res = await syncRoastData({ latestBatch: batch, reason: "batch_save", silent: false });
+        const res = await syncRoastData({ latestBatch: batch, reason: "batch_save", silent: false, allowPrompt: true });
         if (res.ok) {
           if (res.via === "bridge") {
             showToast(`배치 저장 완료 (${batch.batch_code}) — M1 iCloud 자동 전송 중...`);
@@ -6681,7 +6802,7 @@
     });
     document.getElementById("btnExportCostCSV").addEventListener("click", exportCostReportCSV);
 
-    document.getElementById("btnConnectFolder").addEventListener("click", connectSyncFolder);
+    document.getElementById("btnConnectFolder").addEventListener("click", e => connectSyncFolder(!!e.shiftKey));
     document.getElementById("btnBridgeSyncNow")?.addEventListener("click", async () => {
       if (!isBridgeAutoSyncReady()) {
         showToast("M1 브릿지(v1.2+)가 연결되어 있지 않습니다. 먼저 브릿지를 연결해 주세요.");
@@ -7008,7 +7129,7 @@
     window.addEventListener("themechange", () => { renderLiveUI(); renderHistory(); });
     window.addEventListener("resize", () => { renderLiveUI(); renderHistory(); });
 
-    renderPresets(); renderSelectors(); renderTimeline(); renderAlarmRules(); renderHistory(); renderInventory(); renderReport(); renderLiveUI();
+    renderPresets(); renderSelectors(); renderTimeline(); renderAlarmRules(); renderHistory(); renderInventory(); renderReport(); renderLiveUI(); initRememberedSyncFolder();
   </script>
 
 </body>
