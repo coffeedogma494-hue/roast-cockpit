@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.9.1</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v2.9.2</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -123,14 +123,16 @@
         <button id="btnConnectFolder" class="text-[11px] font-semibold px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition" title="M1 브릿지 연결 시 iCloud Drive/ROAST_COCKPIT_v2에 완전 무인 자동 저장됩니다 (미연결 시 Chrome 폴더 직접 연결)">
           ☁️ iCloud
         </button>
-        <button id="btnDownloadSelf" class="rc-hide-focus text-[11px] font-semibold px-2 py-1.5 rounded-lg border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] transition" title="이 앱 파일(ROAST_COCKPIT.html)을 내 맥으로 바로 내려받습니다">
-          ⬇ 저장
+        <button id="btnExportBackup" class="rc-hide-focus text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] transition" title="전체 로스팅 기록·곡선·마킹·커핑·재고 데이터를 복원 가능한 JSON 파일로 수동 저장합니다">
+          💾 JSON 저장
         </button>
-        <button id="btnExportBackup" class="rc-hide-focus text-[11px] px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition">백업</button>
-        <label class="rc-hide-focus text-[11px] px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
-          복원
+        <label class="rc-hide-focus text-[11px] font-semibold px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer" title="저장해둔 전체 DB(.json) 또는 단일 배치(.json) 파일을 불러옵니다">
+          📂 JSON 복원
           <input id="inputRestoreBackup" type="file" accept=".json" class="hidden">
         </label>
+        <button id="btnDownloadSelf" class="rc-hide-focus text-[11px] px-2 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)] transition" title="오프라인 실행용 웹앱 프로그램 파일(ROAST_COCKPIT.html) 자체를 내려받습니다 (로스팅 기록 저장은 [💾 JSON 저장] 사용)">
+          앱(.html)
+        </button>
         <button id="btnToggleTheme" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition" title="라이트/다크 테마 전환">🌓</button>
       </div>
     </header>
@@ -375,7 +377,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
           <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer">
             <input id="chkAutoUploadReport" type="checkbox" checked="" class="accent-[var(--primary)]">
-            <span>저장 시 주요 리포트(.md) 자동 생성 &amp; 연결 폴더(iCloud) 업로드</span>
+            <span>저장 시 iCloud 자동 업로드 (미연결 시 복원 가능한 <strong>.json</strong> 자동 저장)</span>
           </label>
           <div class="flex items-center gap-2">
             <button id="btnCopyFinishReport" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition">리포트 복사</button>
@@ -933,6 +935,7 @@
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <button id="btnToggleMaster" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">마스터 지정</button>
+                <button id="btnExportDetailJSON" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)]">💾 JSON</button>
                 <button id="btnExportObsidian" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">Obsidian .md</button>
                 <button id="btnExportDetailCSV" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">상세 CSV</button>
                 <button id="btnDeleteBatch" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:opacity-80">삭제</button>
@@ -5465,6 +5468,21 @@
       }
     }
 
+    function exportBatchJSON(b) {
+      if (!b) return;
+      const safeBean = String(b.bean_name || "batch").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
+      const payload = {
+        schema: "roast-cockpit-batch-v1",
+        exported_at: new Date().toISOString(),
+        batch: b,
+      };
+      downloadText(
+        `${b.roast_date}_${b.batch_code}_${safeBean}.json`,
+        JSON.stringify(payload, null, 2),
+        "application/json;charset=utf-8"
+      );
+    }
+
     async function saveCurrentBatch() {
       const lotId = document.getElementById("selectLot").value;
       const linkedLot = lotId ? store.lots.find(l => l.id === lotId) : null;
@@ -5490,8 +5508,8 @@
           }
           return;
         }
-        downloadText(`${batch.roast_date}_${batch.batch_code}_리포트.md`, buildBatchMarkdown(batch), "text/markdown;charset=utf-8");
-        showToast(`배치 저장 + 주요 리포트(.md) 자동 생성 완료 (${batch.batch_code})`);
+        exportBatchJSON(batch);
+        showToast(`배치 저장 + JSON 파일 자동 백업 완료 (${batch.batch_code})`);
         return;
       }
       showToast(`배치 저장 완료 (${batch.batch_code})`);
@@ -6556,6 +6574,10 @@
       syncRoastData({ reason: "master_toggle", silent: true });
       showToast(b.is_master ? "마스터(고스트)로 지정됨" : "마스터 해제됨");
     });
+    document.getElementById("btnExportDetailJSON")?.addEventListener("click", () => {
+      const b = store.batches.find(x => x.id === selectedBatchId);
+      if (b) { exportBatchJSON(b); showToast(`배치 JSON 저장 완료 (${b.batch_code})`); }
+    });
     document.getElementById("btnExportObsidian").addEventListener("click", () => { const b = store.batches.find(x => x.id === selectedBatchId); if (b) exportObsidianMD(b); });
     document.getElementById("btnExportDetailCSV").addEventListener("click", () => { const b = store.batches.find(x => x.id === selectedBatchId); if (b) exportDetailCSV(b); });
     document.getElementById("btnExportEcountAll").addEventListener("click", () => exportEcountCSV(store.batches));
@@ -6607,18 +6629,40 @@
     });
 
     document.getElementById("btnExportBackup").addEventListener("click", () => {
-      downloadText(`roast_cockpit_backup_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(store, null, 2), "application/json");
-      showToast("전체 데이터 JSON 백업 완료");
+      const now = new Date();
+      const d = fmtLocalDate(now);
+      const hm = `${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+      downloadText(`roast_cockpit_db_${d}_${hm}.json`, JSON.stringify(store, null, 2), "application/json;charset=utf-8");
+      showToast(`💾 전체 로스팅 데이터 JSON 저장 완료 (${store.batches.length}건)`);
     });
     document.getElementById("inputRestoreBackup").addEventListener("change", async e => {
       const file = e.target.files?.[0];
       if (!file) return;
       try {
         const parsed = JSON.parse(await file.text());
-        if (!Array.isArray(parsed.batches)) throw new Error("올바른 백업 파일이 아닙니다.");
-        store = parsed; saveStore(); renderSelectors(); renderHistory(); renderInventory(); renderLiveUI();
-        showToast("백업 복원 완료");
-      } catch (err) { showToast("복원 실패: " + err.message); }
+        if (Array.isArray(parsed.batches)) {
+          store = parsed;
+          if (!Array.isArray(store.lots)) store.lots = [];
+          selectedBatchId = store.batches[0]?.id || null;
+          saveStore(); renderSelectors(); renderHistory(); renderInventory(); renderReport(); renderLiveUI();
+          syncRoastData({ reason: "json_restore", silent: true });
+          showToast(`📂 전체 DB JSON 복원 완료 (배치 ${store.batches.length}건)`);
+        } else {
+          const single = (parsed && parsed.batch && Array.isArray(parsed.batch.points))
+            ? parsed.batch
+            : (parsed && Array.isArray(parsed.points) && parsed.batch_code ? parsed : null);
+          if (!single) throw new Error("올바른 ROAST COCKPIT JSON 파일이 아닙니다.");
+          if (!single.id) single.id = "b-" + Date.now();
+          const existIdx = store.batches.findIndex(x => x.id === single.id || (single.batch_code && x.batch_code === single.batch_code));
+          if (existIdx >= 0) store.batches[existIdx] = single;
+          else store.batches.unshift(single);
+          selectedBatchId = single.id;
+          historyViewMode = "single";
+          saveStore(); renderSelectors(); renderHistory(); renderInventory(); renderReport(); renderLiveUI();
+          syncRoastData({ latestBatch: single, reason: "json_batch_import", silent: true });
+          showToast(`📂 단일 배치 JSON 불러오기 완료 (${single.batch_code || single.bean_name})`);
+        }
+      } catch (err) { showToast("JSON 복원 실패: " + err.message); }
       e.target.value = "";
     });
 
