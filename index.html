@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.1</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -250,6 +250,7 @@
             <button data-event="GAS_OFF" class="ev-btn py-1.5 px-2.5 rounded-lg font-semibold text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition">3 · 가스 OFF</button>
             <button data-event="SC" class="ev-btn py-1.5 px-2.5 rounded-lg font-semibold text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition">4 · 2차 크랙</button>
             <button id="btnUndo5s" class="py-1.5 px-2 rounded-lg text-[11px] border border-[var(--border)] hover:bg-[var(--secondary)] transition" title="직전 이벤트 -5초 보정">-5s (Z)</button>
+            <button id="btnUndoLastEvent" type="button" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold border border-[var(--error)]/60 text-[var(--error)] hover:bg-[var(--secondary)] transition" title="방금 찍었거나 바꾼 마킹 기록을 1단계 되돌리기/취소합니다">↩ 직전 취소</button>
             <button id="btnSimHopperDrop" class="py-1.5 px-2 rounded-lg text-[11px] border border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)] transition ml-auto" title="시뮬레이터/Mock에서 생두 투하 급강하 테스트">호퍼 투하(테스트)</button>
           </div>
         </div>
@@ -2346,6 +2347,7 @@
       isEditingExisting: false,
       overwriteTimer: null,
       predTrack: { de: { pre60: null, last: null }, fc: { pre60: null, last: null } },
+      eventUndoStack: [],
     };
 
     function formatGasShort(val) {
@@ -2936,6 +2938,7 @@
       live.autoDropCooldownUntil = 0;
       live.isAutoStarted = Boolean(isAuto);
       live.predTrack = { de: { pre60: null, last: null }, fc: { pre60: null, last: null } };
+      live.eventUndoStack = [];
       resetAlarmTriggers();
       live.events = [];
 
@@ -5096,6 +5099,63 @@
       }
     }
 
+    const SINGLE_MILESTONE_TYPES = new Set([
+      "CHARGE", "TP", "PEAK_ROR", "DE", "FC", "FCE", "SC", "MARK200", "DROP",
+    ]);
+
+    function pushLiveEventUndo(desc = "") {
+      if (!Array.isArray(live.eventUndoStack)) live.eventUndoStack = [];
+      live.eventUndoStack.push({
+        desc,
+        events: live.events.map(ev => ({ ...ev })),
+      });
+      if (live.eventUndoStack.length > 25) live.eventUndoStack.shift();
+    }
+
+    function undoLastLiveEvent() {
+      if (Array.isArray(live.eventUndoStack) && live.eventUndoStack.length > 0) {
+        const snap = live.eventUndoStack.pop();
+        live.events = snap.events;
+        commitScopeChanges("live", `↩ 직전 마킹 변경을 되돌렸습니다${snap.desc ? ` (${snap.desc})` : ""}`);
+        return true;
+      }
+      // Fallback if stack is empty: cancel the latest non-CHARGE event
+      const idx = (() => {
+        for (let i = live.events.length - 1; i >= 0; i--) {
+          if (live.events[i].type !== "CHARGE") return i;
+        }
+        return -1;
+      })();
+      if (idx < 0) {
+        showToast("취소할 마킹 기록이 없습니다.");
+        return false;
+      }
+      const [removed] = live.events.splice(idx, 1);
+      commitScopeChanges("live", `🗑️ [${removed.label} · ${fmtMMSS(removed.t)}] 마킹을 취소했습니다.`);
+      return true;
+    }
+
+    function deleteEventById(scope, eventId) {
+      const ctx = getTargetCtx(scope);
+      if (!ctx) return false;
+      const idx = ctx.events.findIndex(x => x.id === eventId);
+      if (idx < 0) return false;
+      const ev = ctx.events[idx];
+      if (scope === "live") pushLiveEventUndo(`${ev.label} 삭제`);
+      ctx.events.splice(idx, 1);
+      if (markerPick.scope === scope && markerPick.eventId === eventId) {
+        cancelMarkerPick(true);
+      }
+      const btTxt = ev.bt != null ? ` · ${Number(ev.bt).toFixed(1)}°C` : "";
+      commitScopeChanges(
+        scope,
+        scope === "detail"
+          ? `🗑️ [${ev.label} (${fmtMMSS(ev.t)}${btTxt})] 삭제하고 지표를 재계산했습니다.`
+          : `🗑️ [${ev.label} (${fmtMMSS(ev.t)}${btTxt})] 마킹을 취소/삭제했습니다.`
+      );
+      return true;
+    }
+
     function handleChartPickClick(scope, canvas, clientX) {
       if (markerPick.scope !== scope || !canvas) return false;
       const ctx = getTargetCtx(scope);
@@ -5121,6 +5181,7 @@
       if (mode === "move") {
         const ev = ctx.events.find(x => x.id === evId);
         if (!ev) { cancelMarkerPick(true); return false; }
+        if (scope === "live") pushLiveEventUndo(`${ev.label} 이동`);
         recomputeEventAtTime(ev, ctx.points, clickedT);
         markerPick.scope = null;
         markerPick.mode = null;
@@ -5131,6 +5192,7 @@
       }
 
       if (mode === "add") {
+        if (scope === "live") pushLiveEventUndo(`${addLabel} 추가`);
         const ip = interpolateAt(ctx.points, clickedT);
         const newEv = {
           id: `ev-${String(addType).toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -5145,13 +5207,28 @@
           damper: scope === "live" ? live.damperPct : null,
           damperLabel: scope === "live" ? (live.damperLabel || `${live.damperPct}%`) : null,
         };
+
+        // Prevent duplicate single-occurrence milestones (e.g. re-marking 1C at 183°C replaces 186°C cleanly!)
+        let replacedPrev = null;
+        if (SINGLE_MILESTONE_TYPES.has(addType)) {
+          const existing = ctx.events.find(x => x.type === addType);
+          if (existing) {
+            replacedPrev = { t: existing.t, bt: existing.bt };
+            for (let i = ctx.events.length - 1; i >= 0; i--) {
+              if (ctx.events[i].type === addType) ctx.events.splice(i, 1);
+            }
+          }
+        }
         ctx.events.push(newEv);
         markerPick.scope = null;
         markerPick.mode = null;
         markerPick.addType = null;
         markerPick.addLabel = null;
         updatePickBanners();
-        commitScopeChanges(scope, `➕ [${newEv.label}] 추가됨 @ ${fmtMMSS(newEv.t)} (BT ${newEv.bt ?? "-"}°C · Δ${newEv.ror ?? "-"})`);
+        const msg = replacedPrev
+          ? `🔄 기존 [${newEv.label}] (${replacedPrev.bt ?? "-"}°C) → ${fmtMMSS(newEv.t)} (${newEv.bt ?? "-"}°C · Δ${newEv.ror ?? "-"})로 교체 완료!`
+          : `➕ [${newEv.label}] 추가됨 @ ${fmtMMSS(newEv.t)} (BT ${newEv.bt ?? "-"}°C · Δ${newEv.ror ?? "-"})`;
+        commitScopeChanges(scope, msg);
         return true;
       }
       return false;
@@ -5227,6 +5304,7 @@
         showToast("시점 형식이 올바르지 않습니다. (예: 07:18 또는 438)");
         return;
       }
+      if (scope === "live") pushLiveEventUndo(`${ev.label} 수정`);
       const newLabel = document.getElementById("editEvLabel").value.trim() || defaultLabelForEvType(ev.type);
       const gasStr = document.getElementById("editEvGas").value.trim();
       const damperStr = document.getElementById("editEvDamper").value.trim();
@@ -5259,14 +5337,8 @@
     function deleteEventEditModal() {
       if (!editingEvCtx) return;
       const { scope, eventId } = editingEvCtx;
-      const ctx = getTargetCtx(scope);
-      if (!ctx) { closeEventEditModal(); return; }
-      const ev = ctx.events.find(x => x.id === eventId);
-      const lbl = ev ? ev.label : "마킹";
-      const idx = ctx.events.findIndex(x => x.id === eventId);
-      if (idx >= 0) ctx.events.splice(idx, 1);
       closeEventEditModal();
-      commitScopeChanges(scope, `🗑️ [${lbl}] 마킹을 삭제했습니다.`);
+      deleteEventById(scope, eventId);
     }
 
     function renderMilestoneBoard(milestonePred = null) {
@@ -5337,7 +5409,7 @@
         if (snap.gasShort != null) subParts.push(`G${snap.gasShort}`);
         if (snap.damperShort != null) subParts.push(`D${snap.damperShort}`);
         if (d.type === "DROP" && metrics.dtr) subParts.push(`DTR${metrics.dtr}%`);
-        const tooltip = `${ev.label} @ ${fmtMMSS(ev.t)} | BT ${snap.bt ?? "-"}°C · ET ${snap.et ?? "-"}°C · RoR ${snap.ror ?? "-"} · 가스 ${snap.gas ?? "-"} · 댐퍼 ${snap.damper ?? "-"} (클릭: 그래프에서 이동 · ✏️: 상세 수정)`;
+        const tooltip = `${ev.label} @ ${fmtMMSS(ev.t)} | BT ${snap.bt ?? "-"}°C · ET ${snap.et ?? "-"}°C · RoR ${snap.ror ?? "-"} · 가스 ${snap.gas ?? "-"} · 댐퍼 ${snap.damper ?? "-"} (클릭: 그래프에서 이동 · ✏️: 수정 · ×: 마킹 취소)`;
         const isPeakRor = d.type === "PEAK_ROR";
         const isMovingThis = markerPick.scope === "live" && markerPick.mode === "move" && markerPick.eventId === ev.id;
         return `
@@ -5350,6 +5422,7 @@
               <span class="flex items-center gap-0.5 shrink-0">
                 <span class="font-mono font-bold tabular-nums">${fmtMMSS(ev.t)}</span>
                 <button type="button" data-board-edit="${escHtml(ev.id)}" title="시점/내용 상세 수정" class="text-[10px] leading-none px-0.5 rounded hover:bg-[var(--secondary)] opacity-70 hover:opacity-100">✏️</button>
+                <button type="button" data-board-del="${escHtml(ev.id)}" title="이 마킹 취소/삭제" class="text-[11px] font-bold leading-none px-0.5 rounded text-[var(--error)] hover:bg-[var(--secondary)] opacity-75 hover:opacity-100">×</button>
               </span>
             </div>
             <div class="flex items-baseline justify-between gap-1 mt-0.5 tabular-nums">
@@ -5386,8 +5459,8 @@
             if (snap.ror != null) parts.push(`Δ${snap.ror}`);
             if (snap.gasShort != null && ev.type !== "GAS") parts.push(`G${snap.gasShort}`);
             if (snap.damperShort != null && ev.type !== "DAMPER") parts.push(`D${snap.damperShort}`);
-            const tip = `${fmtMMSS(ev.t)} ${ev.label} | BT ${snap.bt ?? "-"}°C · ET ${snap.et ?? "-"}°C · RoR ${snap.ror ?? "-"} · 가스 ${snap.gas ?? "-"} · 댐퍼 ${snap.damper ?? "-"} (클릭해서 이동/수정)`;
-            return `<button type="button" data-strip-ev-id="${escHtml(ev.id)}" title="${escHtml(tip)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border font-mono tabular-nums cursor-pointer hover:opacity-85 transition" style="border-color: ${col}"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: ${col}"></span><span>${escHtml(parts.join(" · "))}</span></button>`;
+            const tip = `${fmtMMSS(ev.t)} ${ev.label} | BT ${snap.bt ?? "-"}°C · ET ${snap.et ?? "-"}°C · RoR ${snap.ror ?? "-"} · 가스 ${snap.gas ?? "-"} · 댐퍼 ${snap.damper ?? "-"} (클릭: 이동/수정 · ×: 삭제)`;
+            return `<span title="${escHtml(tip)}" class="inline-flex items-center gap-0.5 pl-1.5 pr-0.5 py-0.5 rounded bg-[var(--background)] border font-mono tabular-nums" style="border-color: ${col}"><button type="button" data-strip-ev-id="${escHtml(ev.id)}" class="inline-flex items-center gap-1 cursor-pointer hover:opacity-80"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: ${col}"></span><span>${escHtml(parts.join(" · "))}</span></button><button type="button" data-strip-del="${escHtml(ev.id)}" title="이 기록 취소/삭제" class="px-1 rounded text-[var(--error)] font-bold hover:bg-[var(--secondary)] opacity-75 hover:opacity-100 leading-none">×</button></span>`;
           }).join("");
           strip.scrollTop = strip.scrollHeight;
         }
@@ -5631,16 +5704,29 @@
         showToast("먼저 [⏺ 기록 시작] 또는 투입(Space)으로 기록 모드에 진입하세요.");
         return;
       }
+      if (type !== "CHARGE") pushLiveEventUndo(`${label} 기록`);
       if (type === "GAS_OFF") {
         live.gasPct = 0;
         live.gasLabel = "OFF";
         renderPresets();
       }
       const ev = buildEventSnapshot(type, label, live.roastT);
+      let replacedPrev = null;
+      if (SINGLE_MILESTONE_TYPES.has(type)) {
+        const existing = live.events.find(x => x.type === type);
+        if (existing) {
+          replacedPrev = { t: existing.t, bt: existing.bt };
+          live.events = live.events.filter(x => x.type !== type);
+        }
+      }
       live.events.push(ev);
       renderTimeline();
       renderLiveUI();
-      showToast(`${label} (${fmtMMSS(ev.t)} · ${ev.bt}°C · Δ${ev.ror} · D${formatDamperShort(ev.damperLabel) || "-"})`);
+      showToast(
+        replacedPrev
+          ? `🔄 [${label}] 교체됨 (${replacedPrev.bt ?? "-"}°C → ${ev.bt}°C · ${fmtMMSS(ev.t)} · Δ${ev.ror})`
+          : `${label} (${fmtMMSS(ev.t)} · ${ev.bt}°C · Δ${ev.ror} · D${formatDamperShort(ev.damperLabel) || "-"})`
+      );
     }
 
     // ==================== iCLOUD / LOCAL FOLDER AUTO-SYNC ENGINE ====================
@@ -7012,14 +7098,11 @@
     document.getElementById("btnUndo5s").addEventListener("click", () => {
       if (!live.events.length) return;
       const last = live.events[live.events.length - 1];
-      last.t = Math.max(0, last.t - 5);
-      const ip = interpolateAt(live.points, last.t);
-      last.bt = +ip.bt.toFixed(1);
-      last.et = +ip.et.toFixed(1);
-      last.ror = +(ip.ror || 0).toFixed(1);
-      renderTimeline(); renderLiveUI();
-      showToast(`${last.label} -5초 보정 (${fmtMMSS(last.t)} · ${last.bt}°C · Δ${last.ror})`);
+      pushLiveEventUndo(`${last.label} -5s`);
+      recomputeEventAtTime(last, live.points, last.t - 5);
+      commitScopeChanges("live", `${last.label} -5초 보정 (${fmtMMSS(last.t)} · ${last.bt}°C · Δ${last.ror})`);
     });
+    document.getElementById("btnUndoLastEvent")?.addEventListener("click", undoLastLiveEvent);
 
     document.querySelectorAll(".speed-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -7164,6 +7247,7 @@
       if (adj) {
         const ev = live.events.find(x => x.id === adj.dataset.adj);
         if (ev) {
+          pushLiveEventUndo(`${ev.label} 시간조정`);
           recomputeEventAtTime(ev, live.points, ev.t + Number(adj.dataset.delta));
           commitScopeChanges("live");
         }
@@ -7171,13 +7255,18 @@
       }
       const del = e.target.closest(".del-ev-btn");
       if (del) {
-        live.events = live.events.filter(x => x.id !== del.dataset.delEv);
-        commitScopeChanges("live", "마킹을 삭제했습니다.");
+        deleteEventById("live", del.dataset.delEv);
       }
     });
 
     // Clickable Milestone Board & Unified Timeline Strip
     document.getElementById("milestoneBoard")?.addEventListener("click", e => {
+      const delBtn = e.target.closest("[data-board-del]");
+      if (delBtn) {
+        e.stopPropagation();
+        deleteEventById("live", delBtn.dataset.boardDel);
+        return;
+      }
       const editBtn = e.target.closest("[data-board-edit]");
       if (editBtn) {
         e.stopPropagation();
@@ -7196,6 +7285,12 @@
       }
     });
     document.getElementById("extraEventsStrip")?.addEventListener("click", e => {
+      const delBtn = e.target.closest("[data-strip-del]");
+      if (delBtn) {
+        e.stopPropagation();
+        deleteEventById("live", delBtn.dataset.stripDel);
+        return;
+      }
       const pill = e.target.closest("[data-strip-ev-id]");
       if (!pill) return;
       openEventEditModal("live", pill.dataset.stripEvId);
@@ -7265,14 +7360,7 @@
       }
       const delBtn = e.target.closest("[data-detail-del]");
       if (delBtn) {
-        const ctx = getTargetCtx("detail");
-        if (!ctx) return;
-        const idx = ctx.events.findIndex(x => x.id === delBtn.dataset.detailDel);
-        if (idx >= 0) {
-          const lbl = ctx.events[idx].label;
-          ctx.events.splice(idx, 1);
-          commitScopeChanges("detail", `🗑️ [${lbl}] 마킹을 삭제하고 지표를 재계산했습니다.`);
-        }
+        deleteEventById("detail", delBtn.dataset.detailDel);
       }
     });
     document.getElementById("btnDetailAddEvOnChart")?.addEventListener("click", () => {
