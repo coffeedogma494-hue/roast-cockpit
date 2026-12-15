@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.0</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.1</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -637,16 +637,81 @@
         </div>
       </div>
 
-      <!-- Path-Integral Thermal Copilot Bar (Compact) -->
-      <div id="copilotBar" class="rc-hide-focus bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="px-2 py-0.5 rounded bg-[var(--secondary)] font-bold text-[11px]">코파일럿 (+120s)</span>
-          <span id="copilotAdvice" class="font-semibold">기록을 시작하면 열관성 기반 +60초/+120초 궤적과 선제 가이드를 계산합니다.</span>
+      <!-- Path-Integral Thermal Copilot Bar + DE / 1C Timing Predictor (v3.1) -->
+      <div id="copilotBar" class="rc-hide-focus bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] font-bold text-[11px]">코파일럿 (+120s)</span>
+            <span id="copilotAdvice" class="font-semibold">기록을 시작하면 열관성 기반 +60초/+120초 궤적과 선제 가이드를 계산합니다.</span>
+          </div>
+          <div class="flex items-center gap-3 flex-wrap font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+            <span id="copilotLead60">+60s 예상: -</span>
+            <span id="copilotRorTrend">RoR 추세: -</span>
+            <span id="copilotProjDrop">예상 배출(205°C): -</span>
+          </div>
         </div>
-        <div class="flex items-center gap-3 flex-wrap font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
-          <span id="copilotLead60">+60s 예상: -</span>
-          <span id="copilotRorTrend">RoR 추세: -</span>
-          <span id="copilotProjDrop">예상 배출(205°C): -</span>
+
+        <!-- DE (건조) & 1C (1차 팝) Expected Timing & Target Matcher Cards -->
+        <div id="milestonePredictGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-[var(--border)]/80">
+          <!-- DE Prediction Card -->
+          <div id="predDeCard" class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--chart-3)"></span>
+                <span class="font-bold text-xs">🌾 건조 (DE) 예상 시점</span>
+                <span id="predDeBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] font-semibold">대기</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-[11px]">
+                <label class="inline-flex items-center gap-1 text-[var(--muted-foreground)]" title="건조 종료(DE/옐로우) 기준 온도 (°C)">
+                  <span>기준</span>
+                  <input id="predDeTempInput" type="number" min="140" max="175" step="1" value="160" class="w-12 text-[11px] font-mono font-bold px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-center tabular-nums">
+                  <span>°C</span>
+                </label>
+                <label class="inline-flex items-center gap-1 text-[var(--muted-foreground)]" title="맞추고 싶은 목표 DE 시점 (예: 05:30 · 비우면 순수 예측만 표시)">
+                  <span>목표</span>
+                  <input id="inputTargetDeTime" type="text" placeholder="05:30" class="w-14 text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-center tabular-nums">
+                </label>
+              </div>
+            </div>
+            <div class="flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
+              <div class="flex items-baseline gap-2">
+                <span id="predDeTime" class="text-lg font-extrabold font-mono tracking-tight" style="color: var(--chart-3)">--:--</span>
+                <span id="predDeCountdown" class="text-xs font-mono font-semibold text-[var(--muted-foreground)]">TP 이후 계산</span>
+              </div>
+              <span id="predDeRange" class="text-[11px] font-mono text-[var(--muted-foreground)]">화력± 범위: -</span>
+            </div>
+            <div id="predDeGuide" class="text-[11px] text-[var(--muted-foreground)] truncate">현재 열량·RoR 추세를 적분해 건조 종료 시점을 실시간 예측합니다</div>
+          </div>
+
+          <!-- 1C Prediction Card -->
+          <div id="predFcCard" class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--chart-1)"></span>
+                <span class="font-bold text-xs">💥 1차 팝 (1C) 예상 시점</span>
+                <span id="predFcBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] font-semibold">대기</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-[11px]">
+                <label class="inline-flex items-center gap-1 text-[var(--muted-foreground)]" title="1차 크랙(1C) 예상 발생 온도 (°C · 오즈터크 5kg 프로브 기준 조정 가능)">
+                  <span>기준</span>
+                  <input id="inputFcEstTemp" type="number" min="175" max="210" step="0.5" value="193" class="w-13 text-[11px] font-mono font-bold px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-center tabular-nums">
+                  <span>°C</span>
+                </label>
+                <label class="inline-flex items-center gap-1 text-[var(--muted-foreground)]" title="맞추고 싶은 목표 1차 팝 시점 (예: 08:00 · 비우면 순수 예측만 표시)">
+                  <span>목표</span>
+                  <input id="inputTargetFcTime" type="text" placeholder="08:00" class="w-14 text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-center tabular-nums">
+                </label>
+              </div>
+            </div>
+            <div class="flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
+              <div class="flex items-baseline gap-2">
+                <span id="predFcTime" class="text-lg font-extrabold font-mono tracking-tight" style="color: var(--chart-1)">--:--</span>
+                <span id="predFcCountdown" class="text-xs font-mono font-semibold text-[var(--muted-foreground)]">TP 이후 계산</span>
+              </div>
+              <span id="predFcRange" class="text-[11px] font-mono text-[var(--muted-foreground)]">화력± 범위: -</span>
+            </div>
+            <div id="predFcGuide" class="text-[11px] text-[var(--muted-foreground)] truncate">현재 열량·RoR 추세로 1차 팝 도달 시점과 마이야르 구간을 예측합니다</div>
+          </div>
         </div>
       </div>
 
@@ -2280,6 +2345,7 @@
       savedLotDeductedG: 0,
       isEditingExisting: false,
       overwriteTimer: null,
+      predTrack: { de: { pre60: null, last: null }, fc: { pre60: null, last: null } },
     };
 
     function formatGasShort(val) {
@@ -2869,6 +2935,7 @@
       live.autoDropPrompted = false;
       live.autoDropCooldownUntil = 0;
       live.isAutoStarted = Boolean(isAuto);
+      live.predTrack = { de: { pre60: null, last: null }, fc: { pre60: null, last: null } };
       resetAlarmTriggers();
       live.events = [];
 
@@ -3076,6 +3143,284 @@
       }
 
       return { center, upper, lower, pred60, drop205T, rorAccelPerMin, rorTrend };
+    }
+
+    // ==================== DE (건조) & 1C (1차 팝) TIMING PREDICTOR & MATCHER (v3.1) ====================
+    const PRED_CFG_KEY = "roast_cockpit_pred_cfg_v1";
+
+    function loadPredCfg() {
+      try {
+        const raw = localStorage.getItem(PRED_CFG_KEY);
+        if (!raw) return;
+        const cfg = JSON.parse(raw);
+        if (cfg.fcEstTemp != null && document.getElementById("inputFcEstTemp")) {
+          document.getElementById("inputFcEstTemp").value = cfg.fcEstTemp;
+        }
+        if (typeof cfg.targetDeTime === "string" && document.getElementById("inputTargetDeTime")) {
+          document.getElementById("inputTargetDeTime").value = cfg.targetDeTime;
+        }
+        if (typeof cfg.targetFcTime === "string" && document.getElementById("inputTargetFcTime")) {
+          document.getElementById("inputTargetFcTime").value = cfg.targetFcTime;
+        }
+      } catch (_) {}
+      const dryVal = document.getElementById("inputDryTemp")?.value || "160";
+      const deInp = document.getElementById("predDeTempInput");
+      if (deInp) deInp.value = dryVal;
+    }
+
+    function savePredCfg() {
+      try {
+        localStorage.setItem(PRED_CFG_KEY, JSON.stringify({
+          fcEstTemp: parseFloat(document.getElementById("inputFcEstTemp")?.value) || 193,
+          targetDeTime: (document.getElementById("inputTargetDeTime")?.value || "").trim(),
+          targetFcTime: (document.getElementById("inputTargetFcTime")?.value || "").trim(),
+        }));
+      } catch (_) {}
+    }
+
+    function integrateCrossingTime(targetBt, last, rorSmooth, rorAccel, gasDelta = 0) {
+      if (!last || !isFinite(targetBt)) return null;
+      if (last.t < 65 && rorSmooth <= 0.5) return null;
+      if (last.bt >= targetBt) {
+        return { t: Math.round(last.t), remSec: 0, estRor: +Math.max(0, rorSmooth).toFixed(1) };
+      }
+      const massFactor = Math.pow(1000 / Math.max(300, live.chargeWeight || 1000), 0.35);
+      const g = Math.max(0, Math.min(100, (live.gasPct || 0) + gasDelta));
+      const d = live.damperPct != null ? live.damperPct : 65;
+
+      let bt = last.bt;
+      let curRate = Math.max(0.02, rorSmooth / 60); // °C/s
+      const alpha = 1 - Math.exp(-2 / 34);
+
+      for (let step = 2; step <= 540; step += 2) {
+        const ts = last.t + step;
+        let physRate;
+        if (ts < 82) {
+          const tpTarget = 98.5 + ((live.chargeTemp || 158) - 155) * 0.25;
+          const pull = -0.029 * (bt - tpTarget) * Math.exp(-ts / 52) * 2.2;
+          const gain = (0.045 + (g / 100) * 0.14) * (ts / 82) * massFactor;
+          physRate = pull + gain;
+        } else {
+          const gasDrive = (g / 100) * 0.225;
+          const dampCool = ((d - 60) / 100) * 0.045;
+          const drag = Math.max(0, (bt - 100) / 140) * 0.085;
+          const exo = bt >= 182 && bt <= 192 ? 0.015 : 0;
+          physRate = Math.max(0.025, (0.085 + gasDrive - dampCool - drag + exo) * massFactor);
+        }
+        const accelTerm = gasDelta === 0 ? (rorAccel / 3600) * Math.exp(-step / 55) * 2 : 0;
+        curRate = Math.max(0.025, Math.min(0.45, curRate + (physRate - curRate) * alpha + accelTerm));
+        const prevBt = bt;
+        bt += curRate * 2;
+        if (bt >= targetBt) {
+          const frac = (targetBt - prevBt) / Math.max(0.001, bt - prevBt);
+          const crossT = (ts - 2) + frac * 2;
+          return {
+            t: Math.round(crossT),
+            remSec: Math.max(0, Math.round(crossT - last.t)),
+            estRor: +(curRate * 60).toFixed(1),
+          };
+        }
+      }
+      return null;
+    }
+
+    function computeMilestonePredictions(points, events, forecast, ghost) {
+      const deTarget = parseFloat(document.getElementById("predDeTempInput")?.value || document.getElementById("inputDryTemp")?.value) || 160;
+      const fcTarget = parseFloat(document.getElementById("inputFcEstTemp")?.value) || 193;
+      const targetDeSec = parseMMSS(document.getElementById("inputTargetDeTime")?.value || "");
+      const targetFcSec = parseMMSS(document.getElementById("inputTargetFcTime")?.value || "");
+      const deEv = (events || []).find(e => e.type === "DE") || null;
+      const fcEv = (events || []).find(e => e.type === "FC") || null;
+      const ghostDeT = getGhostEventTime(ghost, "DE");
+      const ghostFcT = getGhostEventTime(ghost, "FC");
+
+      const roastPts = (points || []).filter(p => p.t >= 0);
+      const last = roastPts.length ? roastPts[roastPts.length - 1] : null;
+      const isRec = live.mode === "recording";
+
+      let rorSmooth = last ? (last.ror || 0) : 0;
+      let rorAccel = 0;
+      if (isRec && roastPts.length >= 8) {
+        const q = fitWeightedQuadraticBT(roastPts, 45);
+        if (q) {
+          rorSmooth = q.rorSmooth;
+          rorAccel = q.rorAccel;
+        }
+      }
+
+      const buildOne = (key, targetBt, targetSec, actualEv, ghostEvT) => {
+        const track = live.predTrack[key] || { pre60: null, last: null };
+        if (actualEv) {
+          const snap = resolveEventSnap(actualEv, roastPts);
+          const ref = track.pre60 || track.last;
+          const errSec = ref ? Math.round(actualEv.t - ref.t) : null;
+          const targetDiffSec = targetSec != null ? Math.round(actualEv.t - targetSec) : null;
+          const ghostDiffSec = ghostEvT != null ? Math.round(actualEv.t - ghostEvT) : null;
+          return {
+            done: true,
+            targetBt,
+            targetSec,
+            actualT: actualEv.t,
+            actualBt: snap.bt,
+            refPred: ref,
+            errSec,
+            targetDiffSec,
+            ghostDiffSec,
+          };
+        }
+
+        if (!isRec || !last || roastPts.length < 8) {
+          return { done: false, waiting: true, targetBt, targetSec, ghostEvT };
+        }
+
+        const center = integrateCrossingTime(targetBt, last, rorSmooth, rorAccel, 0);
+        if (!center) {
+          return { done: false, waiting: true, preTp: true, targetBt, targetSec, ghostEvT };
+        }
+        const fast = integrateCrossingTime(targetBt, last, rorSmooth, rorAccel, +15);
+        const slow = integrateCrossingTime(targetBt, last, rorSmooth, rorAccel, -15);
+
+        // Lock honest ~60s-ahead prediction snapshot + latest pre-arrival snapshot for accuracy verification
+        track.last = { t: center.t, atRoastT: Math.round(last.t), targetBt };
+        if (center.remSec >= 45 && center.remSec <= 75) {
+          track.pre60 = { t: center.t, atRoastT: Math.round(last.t), targetBt };
+        }
+        live.predTrack[key] = track;
+
+        let targetMatch = null;
+        if (targetSec != null) {
+          const diffSec = center.t - targetSec;
+          const remToTarget = targetSec - last.t;
+          const neededRor = (remToTarget > 8 && targetBt > last.bt)
+            ? +(((targetBt - last.bt) / remToTarget) * 60).toFixed(1)
+            : null;
+          targetMatch = { targetSec, diffSec, neededRor };
+        }
+
+        const ghostDiffSec = ghostEvT != null ? Math.round(center.t - ghostEvT) : null;
+        return {
+          done: false,
+          waiting: false,
+          targetBt,
+          targetSec,
+          etaT: center.t,
+          remSec: center.remSec,
+          estRor: center.estRor,
+          fastT: fast ? fast.t : null,
+          slowT: slow ? slow.t : null,
+          targetMatch,
+          ghostEvT,
+          ghostDiffSec,
+        };
+      };
+
+      const de = buildOne("de", deTarget, targetDeSec, deEv, ghostDeT);
+      const fc = buildOne("fc", fcTarget, targetFcSec, fcEv, ghostFcT);
+
+      const deRefT = de.done ? de.actualT : (de.etaT != null ? de.etaT : null);
+      const fcRefT = fc.done ? fc.actualT : (fc.etaT != null ? fc.etaT : null);
+      const estMaillardSec = (deRefT != null && fcRefT != null && fcRefT > deRefT) ? (fcRefT - deRefT) : null;
+
+      return { de, fc, estMaillardSec, rorSmooth: +rorSmooth.toFixed(1) };
+    }
+
+    function renderMilestonePredictCards(pred) {
+      const renderSide = (side, item, extraMaillardSec) => {
+        const isDe = side === "de";
+        const badgeEl = document.getElementById(isDe ? "predDeBadge" : "predFcBadge");
+        const timeEl = document.getElementById(isDe ? "predDeTime" : "predFcTime");
+        const cdEl = document.getElementById(isDe ? "predDeCountdown" : "predFcCountdown");
+        const rangeEl = document.getElementById(isDe ? "predDeRange" : "predFcRange");
+        const guideEl = document.getElementById(isDe ? "predDeGuide" : "predFcGuide");
+        if (!badgeEl || !timeEl || !cdEl || !rangeEl || !guideEl) return;
+
+        const fmtDelta = s => `${s >= 0 ? "+" : ""}${s}초`;
+        const resetBadge = (text, bg, fg) => {
+          badgeEl.textContent = text;
+          badgeEl.style.background = bg || "";
+          badgeEl.style.color = fg || "";
+        };
+
+        if (!pred || !item || item.waiting) {
+          timeEl.textContent = "--:--";
+          cdEl.textContent = item?.preTp ? "TP(터닝) 이후 예측 시작" : "기록 시작 대기";
+          rangeEl.textContent = item?.ghostEvT != null ? `고스트: ${fmtMMSS(item.ghostEvT)}` : "화력± 범위: -";
+          guideEl.textContent = isDe
+            ? "현재 열량·RoR 추세를 적분해 건조 종료 시점을 실시간 예측합니다"
+            : "현재 열량·RoR 추세로 1차 팝 도달 시점과 마이야르 구간을 예측합니다";
+          guideEl.style.color = "";
+          resetBadge(item?.preTp ? "TP 대기" : "대기", "", "");
+          return;
+        }
+
+        if (item.done) {
+          timeEl.textContent = fmtMMSS(item.actualT);
+          cdEl.textContent = `확정 (${item.actualBt != null ? item.actualBt.toFixed(1) + "°C" : "-"})`;
+          if (item.errSec != null && item.refPred) {
+            const absE = Math.abs(item.errSec);
+            if (absE <= 5) resetBadge(`🎯 초정밀 적중 (${fmtDelta(item.errSec)})`, "var(--success)", "#fff");
+            else if (absE <= 15) resetBadge(`✅ 근접 (${fmtDelta(item.errSec)})`, "var(--primary)", "#fff");
+            else resetBadge(`📊 오차 ${fmtDelta(item.errSec)}`, "var(--secondary)", "var(--foreground)");
+            rangeEl.textContent = `예상 ${fmtMMSS(item.refPred.t)} (${fmtMMSS(item.refPred.atRoastT)} 예측)`;
+          } else {
+            resetBadge("확정", "var(--success)", "#fff");
+            rangeEl.textContent = item.ghostDiffSec != null ? `고스트 대비 ${fmtDelta(item.ghostDiffSec)}` : "실측 완료";
+          }
+          const parts = [];
+          if (item.targetDiffSec != null) {
+            parts.push(`목표 ${fmtMMSS(item.targetSec)} 대비 ${fmtDelta(item.targetDiffSec)}`);
+          }
+          if (item.ghostDiffSec != null) {
+            parts.push(`고스트 대비 ${fmtDelta(item.ghostDiffSec)}`);
+          }
+          if (!isDe && extraMaillardSec != null) {
+            parts.push(`마이야르 ${fmtMMSS(extraMaillardSec)}`);
+          }
+          guideEl.textContent = parts.length ? parts.join(" · ") : "실측 마킹이 완료되었습니다";
+          guideEl.style.color = "var(--success)";
+          return;
+        }
+
+        // Live Active Prediction
+        timeEl.textContent = fmtMMSS(item.etaT);
+        cdEl.textContent = `남은 -${fmtMMSS(item.remSec)}`;
+        const fastStr = item.fastT != null ? fmtMMSS(item.fastT) : "-";
+        const slowStr = item.slowT != null ? fmtMMSS(item.slowT) : "-";
+        rangeEl.textContent = `화력+ ${fastStr} ~ 화력- ${slowStr}`;
+
+        if (item.targetMatch) {
+          const { targetSec, diffSec, neededRor } = item.targetMatch;
+          const absD = Math.abs(diffSec);
+          if (absD <= 8) {
+            resetBadge(`🎯 목표 정조준 (${fmtDelta(diffSec)})`, "var(--success)", "#fff");
+            guideEl.textContent = `목표 ${fmtMMSS(targetSec)}에 거의 정확히 맞습니다${neededRor != null ? ` (필요 Δ${neededRor} · 현재 Δ${pred.rorSmooth})` : ""} — 현재 화력 유지`;
+            guideEl.style.color = "var(--success)";
+          } else if (diffSec > 8) {
+            resetBadge(`🐢 목표 +${diffSec}초 느림`, "var(--warning)", "#fff");
+            guideEl.textContent = `목표 ${fmtMMSS(targetSec)}보다 ${diffSec}초 지연 예상 → 필요 RoR Δ${neededRor ?? "-"} (현재 Δ${pred.rorSmooth}) · 화력 보강 권장`;
+            guideEl.style.color = "var(--warning)";
+          } else {
+            resetBadge(`⚡ 목표 ${Math.abs(diffSec)}초 빠름`, "var(--chart-2)", "#fff");
+            guideEl.textContent = `목표 ${fmtMMSS(targetSec)}보다 ${Math.abs(diffSec)}초 빠름 예상 → 필요 RoR Δ${neededRor ?? "-"} (현재 Δ${pred.rorSmooth}) · 화력 소폭 하향`;
+            guideEl.style.color = "var(--chart-2)";
+          }
+        } else {
+          resetBadge(`실시간 예측 · 도착 Δ${item.estRor}`, "var(--secondary)", "var(--foreground)");
+          const infoParts = [];
+          if (item.ghostDiffSec != null) {
+            infoParts.push(`고스트(${fmtMMSS(item.ghostEvT)}) 대비 ${fmtDelta(item.ghostDiffSec)}`);
+          }
+          if (!isDe && extraMaillardSec != null) {
+            infoParts.push(`예상 마이야르 ${fmtMMSS(extraMaillardSec)}`);
+          }
+          infoParts.push(`도착 예상 RoR Δ${item.estRor}`);
+          guideEl.textContent = infoParts.join(" · ");
+          guideEl.style.color = "";
+        }
+      };
+
+      renderSide("de", pred?.de, pred?.estMaillardSec);
+      renderSide("fc", pred?.fc, pred?.estMaillardSec);
     }
 
     // ==================== MATHEMATICAL RoR DIFFERENTIAL ANALYTICS & FORECAST ENGINE ====================
@@ -4106,6 +4451,79 @@
           ctx.arc(xOf(forecast.pred60.t), yTemp(Math.min(250, forecast.pred60.bt)), 3.5, 0, Math.PI * 2);
           ctx.fill();
         }
+
+        // Projected DE (건조) & 1C (1차 팝) Crossing Diamond Markers
+        const mp = forecast.milestonePred;
+        if (mp && !isMonitor) {
+          const drawProjectedMarker = (item, labelPrefix, color) => {
+            if (!item || item.done || item.waiting || item.etaT == null) return;
+            if (item.etaT < minT || item.etaT > maxT) return;
+            const px = xOf(item.etaT);
+            const py = yTemp(Math.min(250, Math.max(50, item.targetBt)));
+
+            ctx.save();
+            // Horizontal gas± uncertainty bar around projected crossing
+            if (item.fastT != null && item.slowT != null) {
+              const xFast = xOf(Math.max(minT, Math.min(maxT, item.fastT)));
+              const xSlow = xOf(Math.max(minT, Math.min(maxT, item.slowT)));
+              ctx.strokeStyle = color;
+              ctx.globalAlpha = 0.32;
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.moveTo(xFast, py);
+              ctx.lineTo(xSlow, py);
+              ctx.stroke();
+            }
+
+            // Vertical dashed projection line
+            ctx.globalAlpha = 0.55;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.1;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(px, pad.top + 10);
+            ctx.lineTo(px, H - pad.bottom);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Diamond point at (etaT, targetBt)
+            ctx.globalAlpha = 0.95;
+            ctx.fillStyle = c.card;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(px, py - 5.5);
+            ctx.lineTo(px + 5.5, py);
+            ctx.lineTo(px, py + 5.5);
+            ctx.lineTo(px - 5.5, py);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Compact floating label pill right below/above diamond
+            const tag = `${labelPrefix} ${fmtMMSS(item.etaT)} (-${fmtMMSS(item.remSec)})`;
+            ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+            const tw = ctx.measureText(tag).width + 12;
+            const th = 18;
+            const tx = Math.max(pad.left + 4, Math.min(W - pad.right - tw - 4, px - tw / 2));
+            const ty = Math.max(pad.top + 6, py - 26);
+            ctx.fillStyle = c.card;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.1;
+            ctx.globalAlpha = 0.92;
+            ctx.beginPath();
+            ctx.roundRect ? ctx.roundRect(tx, ty, tw, th, 5) : ctx.rect(tx, ty, tw, th);
+            ctx.fill();
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = color;
+            ctx.textAlign = "center";
+            ctx.fillText(tag, tx + tw / 2, ty + 12.5);
+            ctx.restore();
+          };
+          drawProjectedMarker(mp.de, "예상DE", c.ror);
+          drawProjectedMarker(mp.fc, "예상1C", c.bt);
+        }
         ctx.restore();
       }
 
@@ -4851,27 +5269,42 @@
       commitScopeChanges(scope, `🗑️ [${lbl}] 마킹을 삭제했습니다.`);
     }
 
-    function renderMilestoneBoard() {
+    function renderMilestoneBoard(milestonePred = null) {
       const board = document.getElementById("milestoneBoard");
       const strip = document.getElementById("extraEventsStrip");
       if (!board) return;
       ensureEventIds(live.events);
 
       const dryTarget = document.getElementById("inputDryTemp")?.value || "160";
+      const fcEstTarget = document.getElementById("inputFcEstTemp")?.value || "193";
       const mark200Target = document.getElementById("inputMark200Temp")?.value || "200";
       const mark200On = document.getElementById("chkAutoMark200")?.checked !== false;
       const peakRorOn = document.getElementById("chkAutoPeakRor")?.checked !== false;
       const peakWait = !peakRorOn
         ? "자동 꺼짐"
         : (live.peakRorCand ? `추적 Δ${live.peakRorCand.ror} (${fmtMMSS(live.peakRorCand.t)})` : "4분내 추적");
+      const dePredItem = milestonePred?.de && !milestonePred.de.done && !milestonePred.de.waiting ? milestonePred.de : null;
+      const fcPredItem = milestonePred?.fc && !milestonePred.fc.done && !milestonePred.fc.waiting ? milestonePred.fc : null;
       const canAddOnChart = (live.mode === "recording" || live.mode === "dropped") && live.points.length > 0;
       const metrics = calcMetrics(live.points, live.events, live.chargeWeight, 0);
       const defs = [
         { type: "CHARGE", title: "투입", color: "var(--chart-1)", wait: "대기" },
         { type: "TP", title: "터닝 (TP)", color: "var(--chart-2)", wait: "자동감지" },
         { type: "PEAK_ROR", title: "최대RoR", color: "#0891b2", wait: peakWait },
-        { type: "DE", title: "옐로우 (DE)", color: "var(--chart-3)", wait: `목표 ${dryTarget}°` },
-        { type: "FC", title: "1차 크랙", color: "var(--chart-1)", wait: "대기" },
+        {
+          type: "DE",
+          title: "옐로우 (DE)",
+          color: "var(--chart-3)",
+          wait: dePredItem ? `남은 -${fmtMMSS(dePredItem.remSec)} (${dryTarget}°)` : `목표 ${dryTarget}°`,
+          eta: dePredItem ? `~${fmtMMSS(dePredItem.etaT)}` : null,
+        },
+        {
+          type: "FC",
+          title: "1차 크랙",
+          color: "var(--chart-1)",
+          wait: fcPredItem ? `남은 -${fmtMMSS(fcPredItem.remSec)} (${fcEstTarget}°)` : `예상기준 ${fcEstTarget}°`,
+          eta: fcPredItem ? `~${fmtMMSS(fcPredItem.etaT)}` : null,
+        },
         { type: "MARK200", title: `${mark200Target}°C`, color: "#9333ea", wait: mark200On ? `자동 ${mark200Target}°` : "자동 꺼짐" },
         { type: "DROP", title: "배출", color: "var(--success)", wait: "대기" },
       ];
@@ -4884,13 +5317,16 @@
             ? `cursor-pointer hover:border-[var(--primary)] hover:opacity-100 transition ${isAddingThis ? "ring-2 ring-[var(--primary)] opacity-100" : ""}`
             : "";
           const addAttr = canAddOnChart ? `data-board-add-type="${d.type}" title="클릭: 그래프에서 ${escHtml(d.title)} 시점 직접 찍기"` : "";
+          const rightTime = d.eta
+            ? `<span class="font-mono text-[10px] font-bold tabular-nums" style="color: ${d.color}">${escHtml(d.eta)}</span>`
+            : `<span class="font-mono text-[10px] text-[var(--muted-foreground)]">${canAddOnChart ? "+찍기" : "--:--"}</span>`;
           return `
-            <div ${addAttr} class="px-2 py-1.5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--background)]/50 flex flex-col justify-between min-w-0 opacity-75 ${addCls}">
+            <div ${addAttr} class="px-2 py-1.5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--background)]/50 flex flex-col justify-between min-w-0 ${d.eta ? "opacity-95" : "opacity-75"} ${addCls}">
               <div class="flex items-center justify-between gap-1">
                 <span class="font-semibold text-[var(--muted-foreground)] truncate">${d.title}</span>
-                <span class="font-mono text-[10px] text-[var(--muted-foreground)]">${canAddOnChart ? "+찍기" : "--:--"}</span>
+                ${rightTime}
               </div>
-              <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5 truncate tabular-nums">${escHtml(d.wait)}</div>
+              <div class="text-[10px] ${d.eta ? "font-mono font-semibold text-[var(--foreground)]" : "text-[var(--muted-foreground)]"} mt-0.5 truncate tabular-nums">${escHtml(d.wait)}</div>
             </div>`;
         }
         const snap = resolveEventSnap(ev, live.points);
@@ -5179,7 +5615,12 @@
       // Evaluate Smart System Alarms (Pre-Alert + Trigger)
       evaluateAlarms(lastPt, metrics, forecast, ghostLeadDiff, ghost);
 
-      renderMilestoneBoard();
+      // Compute & Render DE (건조) / 1C (1차 팝) Expected Timing Predictions & Accuracy Checks
+      const milestonePred = computeMilestonePredictions(live.points, live.events, forecast, ghost);
+      if (forecast) forecast.milestonePred = milestonePred;
+      renderMilestonePredictCards(milestonePred);
+
+      renderMilestoneBoard(milestonePred);
       renderRorAnalyticsDashboard(activePts, live.events, forecast);
       document.getElementById("btnChargeDrop").textContent = live.mode === "recording" ? "배출 (Space)" : "투입 / 기록 (Space)";
       drawRoastChart("liveChart", activePts, live.events, ghost ? ghost.points : null, live.hoverX, forecast);
@@ -7600,6 +8041,34 @@
       sel.addEventListener("change", () => {
         try { localStorage.setItem("roast_cockpit_autodetect_mode", sel.value); } catch (_) {}
         showToast(`자동 감지 민감도 → ${sel.value === "sensitive" ? "Artisan 민감" : "Artisan 표준"}`);
+      });
+    })();
+
+    (function initMilestonePredictControls() {
+      loadPredCfg();
+      const predDeInp = document.getElementById("predDeTempInput");
+      const dryInp = document.getElementById("inputDryTemp");
+      const lblDry = document.getElementById("lblDryTemp");
+
+      if (predDeInp && dryInp) {
+        predDeInp.addEventListener("input", () => {
+          dryInp.value = predDeInp.value;
+          if (lblDry) lblDry.textContent = predDeInp.value || "160";
+          renderLiveUI();
+        });
+        const syncFromDry = () => {
+          predDeInp.value = dryInp.value;
+          renderLiveUI();
+        };
+        dryInp.addEventListener("input", syncFromDry);
+        dryInp.addEventListener("change", syncFromDry);
+      }
+
+      ["inputFcEstTemp", "inputTargetDeTime", "inputTargetFcTime"].forEach(id => {
+        document.getElementById(id)?.addEventListener("input", () => {
+          savePredCfg();
+          renderLiveUI();
+        });
       });
     })();
 
