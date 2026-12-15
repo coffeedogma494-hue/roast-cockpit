@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2.1</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -1407,29 +1407,85 @@
       return last;
     }
 
+    function extractEventCreatedMs(ev) {
+      if (!ev) return 0;
+      if (typeof ev.createdAt === "number" && isFinite(ev.createdAt) && ev.createdAt > 0) return ev.createdAt;
+      if (typeof ev.id === "string") {
+        const m = ev.id.match(/-(\d{13})(?:-|$)/);
+        if (m) return Number(m[1]) || 0;
+      }
+      return 0;
+    }
+
+    // Single source of truth for milestone resolution:
+    // - If only 1 event of `type` remains (after cancellation/deletion), returns that exact event.
+    // - If duplicates ever exist (e.g. legacy batch), always selects the most recently recorded/edited event
+    //   (falling back to latest roast time / last array entry if no creation timestamp exists).
+    function findLatestEvent(events, type) {
+      if (!Array.isArray(events) || !events.length) return null;
+      let best = null;
+      let bestIdx = -1;
+      let bestCreated = -1;
+      for (let i = 0; i < events.length; i++) {
+        const ev = events[i];
+        if (!ev || ev.type !== type) continue;
+        const created = extractEventCreatedMs(ev);
+        if (!best) {
+          best = ev;
+          bestIdx = i;
+          bestCreated = created;
+          continue;
+        }
+        if (created > 0 && bestCreated > 0) {
+          if (created > bestCreated || (created === bestCreated && i > bestIdx)) {
+            best = ev; bestIdx = i; bestCreated = created;
+          }
+        } else if (created > 0 && bestCreated <= 0) {
+          best = ev; bestIdx = i; bestCreated = created;
+        } else if (created <= 0 && bestCreated <= 0) {
+          if ((ev.t ?? -1) > (best.t ?? -1) || ((ev.t ?? -1) === (best.t ?? -1) && i > bestIdx)) {
+            best = ev; bestIdx = i; bestCreated = created;
+          }
+        }
+      }
+      return best;
+    }
+
     function calcMetrics(points, events, chargeW, dropW) {
       const roastPts = (points || []).filter(p => p.t >= 0);
-      const dropEv = events.find(e => e.type === "DROP");
-      const deEv = events.find(e => e.type === "DE");
-      const fcEv = events.find(e => e.type === "FC");
-      const totalS = dropEv ? dropEv.t : (roastPts.length ? roastPts[roastPts.length - 1].t : 0);
+      const evList = Array.isArray(events) ? events : [];
+      const dropEv = findLatestEvent(evList, "DROP");
+      const deEv = findLatestEvent(evList, "DE");
+      const fcEv = findLatestEvent(evList, "FC");
+      const tpEv = findLatestEvent(evList, "TP");
+      const lastPtT = roastPts.length ? roastPts[roastPts.length - 1].t : 0;
+      const totalS = dropEv && isFinite(dropEv.t) && dropEv.t >= 0 ? dropEv.t : lastPtT;
 
-      let tp = null;
-      for (const p of roastPts) {
-        if (p.t > 180) break;
-        if (!tp || p.bt < tp.bt) tp = p;
+      let tpS = null;
+      let tpBt = null;
+      if (tpEv && isFinite(tpEv.t)) {
+        tpS = tpEv.t;
+        tpBt = tpEv.bt != null ? +Number(tpEv.bt).toFixed(1) : (roastPts.length ? +interpolateAt(roastPts, tpEv.t).bt.toFixed(1) : null);
+      } else {
+        let tp = null;
+        for (const p of roastPts) {
+          if (p.t > 180) break;
+          if (!tp || p.bt < tp.bt) tp = p;
+        }
+        if (tp) { tpS = tp.t; tpBt = +Number(tp.bt).toFixed(1); }
       }
 
-      const dryS = deEv ? deEv.t : null;
-      const fcS = fcEv ? fcEv.t : null;
-      const devS = fcS != null && totalS > fcS ? totalS - fcS : 0;
-      const dtr = totalS > 0 && devS > 0 ? +((devS / totalS) * 100).toFixed(1) : 0;
-      const dryingPct = totalS > 0 && dryS != null ? +((dryS / totalS) * 100).toFixed(1) : 0;
-      const maillardPct = totalS > 0 && dryS != null && fcS != null ? +(((fcS - dryS) / totalS) * 100).toFixed(1) : 0;
+      const dryS = deEv && isFinite(deEv.t) && deEv.t >= 0 ? Math.min(totalS || deEv.t, deEv.t) : null;
+      const fcS = fcEv && isFinite(fcEv.t) && fcEv.t >= 0 ? Math.min(totalS || fcEv.t, fcEv.t) : null;
+      const devS = fcS != null && totalS > fcS ? Math.max(0, totalS - fcS) : 0;
+      const dtr = totalS > 0 && devS > 0 ? +Math.min(100, (devS / totalS) * 100).toFixed(1) : 0;
+      const dryingPct = totalS > 0 && dryS != null ? +Math.max(0, Math.min(100, (dryS / totalS) * 100)).toFixed(1) : 0;
+      const maillardS = dryS != null && fcS != null && fcS > dryS ? (fcS - dryS) : 0;
+      const maillardPct = totalS > 0 && maillardS > 0 ? +Math.min(100, (maillardS / totalS) * 100).toFixed(1) : 0;
       const lossRate = chargeW > 0 && dropW > 0 ? +(((chargeW - dropW) / chargeW) * 100).toFixed(2) : null;
       const auc = computeAUC(roastPts, 100);
-      const dropBt = dropEv && dropEv.bt != null
-        ? +Number(dropEv.bt).toFixed(1)
+      const dropBt = dropEv
+        ? (dropEv.bt != null ? +Number(dropEv.bt).toFixed(1) : (roastPts.length ? +interpolateAt(roastPts, dropEv.t).bt.toFixed(1) : null))
         : (roastPts.length ? +Number(roastPts[roastPts.length - 1].bt).toFixed(1) : null);
       const fcBt = fcEv
         ? (fcEv.bt != null ? +Number(fcEv.bt).toFixed(1) : (roastPts.length ? +interpolateAt(roastPts, fcEv.t).bt.toFixed(1) : null))
@@ -1443,8 +1499,8 @@
 
       return {
         total_s: totalS,
-        tp_s: tp ? tp.t : null,
-        tp_bt: tp ? tp.bt : null,
+        tp_s: tpS,
+        tp_bt: tpBt,
         dry_s: dryS,
         fc_s: fcS,
         fc_bt: fcBt,
@@ -1462,27 +1518,40 @@
 
     function getPost1cInfo(b) {
       const m = b?.metrics || {};
-      let fcBt = m.fc_bt != null ? +Number(m.fc_bt).toFixed(1) : null;
-      let dropBt = m.drop_bt != null ? +Number(m.drop_bt).toFixed(1) : null;
-      if (fcBt == null && Array.isArray(b?.events)) {
-        const fcEv = b.events.find(e => e.type === "FC");
+      const pts = Array.isArray(b?.points) ? b.points : [];
+      const hasEvents = Array.isArray(b?.events);
+      const fcEv = hasEvents ? findLatestEvent(b.events, "FC") : null;
+      const dropEv = hasEvents ? findLatestEvent(b.events, "DROP") : null;
+
+      // Always trust live/current `events` when present so canceling/moving 1C never shows stale metrics
+      let fcBt = null;
+      if (hasEvents) {
         if (fcEv) {
-          fcBt = fcEv.bt != null ? +Number(fcEv.bt).toFixed(1) : (b.points?.length ? +interpolateAt(b.points, fcEv.t).bt.toFixed(1) : null);
+          fcBt = fcEv.bt != null ? +Number(fcEv.bt).toFixed(1) : (pts.length ? +interpolateAt(pts, fcEv.t).bt.toFixed(1) : null);
         }
+      } else if (m.fc_bt != null) {
+        fcBt = +Number(m.fc_bt).toFixed(1);
       }
-      if (dropBt == null && b?.points?.length) {
-        dropBt = +Number(b.points[b.points.length - 1].bt).toFixed(1);
+
+      let dropBt = null;
+      if (dropEv) {
+        dropBt = dropEv.bt != null ? +Number(dropEv.bt).toFixed(1) : (pts.length ? +interpolateAt(pts, dropEv.t).bt.toFixed(1) : null);
+      } else if (m.drop_bt != null) {
+        dropBt = +Number(m.drop_bt).toFixed(1);
+      } else if (pts.length) {
+        dropBt = +Number(pts[pts.length - 1].bt).toFixed(1);
       }
-      const rise = m.dev_bt_rise != null
-        ? +Number(m.dev_bt_rise).toFixed(1)
-        : (fcBt != null && dropBt != null ? +(dropBt - fcBt).toFixed(1) : null);
+
+      const rise = fcBt != null && dropBt != null ? +(dropBt - fcBt).toFixed(1) : null;
       const sign = rise != null && rise >= 0 ? "+" : "";
       return {
         fcBt,
         dropBt,
         rise,
         shortText: rise != null ? `${sign}${rise.toFixed(1)}°C` : "-",
-        fullText: rise != null ? `${sign}${rise.toFixed(1)}°C (${fcBt.toFixed(1)}°→${dropBt.toFixed(1)}°)` : "1C 미마킹",
+        fullText: rise != null && fcBt != null && dropBt != null
+          ? `${sign}${rise.toFixed(1)}°C (${fcBt.toFixed(1)}°→${dropBt.toFixed(1)}°)`
+          : "1C 미마킹",
       };
     }
 
@@ -2393,6 +2462,7 @@
         gasLabel: live.gasLabel || `${live.gasPct}%`,
         damper: live.damperPct,
         damperLabel: live.damperLabel || `${live.damperPct}%`,
+        createdAt: Date.now(),
       };
     }
 
@@ -3232,8 +3302,8 @@
       const fcTarget = parseFloat(document.getElementById("inputFcEstTemp")?.value) || 193;
       const targetDeSec = parseMMSS(document.getElementById("inputTargetDeTime")?.value || "");
       const targetFcSec = parseMMSS(document.getElementById("inputTargetFcTime")?.value || "");
-      const deEv = (events || []).find(e => e.type === "DE") || null;
-      const fcEv = (events || []).find(e => e.type === "FC") || null;
+      const deEv = findLatestEvent(events, "DE");
+      const fcEv = findLatestEvent(events, "FC");
       const ghostDeT = getGhostEventTime(ghost, "DE");
       const ghostFcT = getGhostEventTime(ghost, "FC");
 
@@ -3488,7 +3558,7 @@
       const lastPt = roastPts[roastPts.length - 1];
       const evs = events || [];
 
-      const findEv = type => evs.find(e => e.type === type);
+      const findEv = type => findLatestEvent(evs, type);
       const ptAtEv = (ev) => {
         if (!ev) return null;
         const ip = interpolateAt(roastPts, ev.t);
@@ -4141,8 +4211,29 @@
 
     function getGhostEventTime(ghost, evType) {
       if (!ghost || !Array.isArray(ghost.events)) return null;
-      const ev = ghost.events.find(e => e.type === evType);
+      const ev = findLatestEvent(ghost.events, evType);
       return ev && typeof ev.t === "number" ? ev.t : null;
+    }
+
+    function resyncMilestoneAlarms() {
+      if (live.mode !== "recording") return;
+      const metrics = calcMetrics(live.points, live.events, live.chargeWeight, 0);
+      for (const rule of alarmRules) {
+        if (rule.type === "dev_s") {
+          if (metrics.fc_s == null || metrics.dev_s < rule.value) {
+            rule.triggered = false;
+            rule.preTriggered = false;
+            rule.etaSec = null;
+          }
+        } else if (rule.type === "dtr") {
+          if (metrics.fc_s == null || metrics.dtr < rule.value) {
+            rule.triggered = false;
+            rule.preTriggered = false;
+            rule.etaSec = null;
+          }
+        }
+      }
+      renderAlarmRules();
     }
 
     function computeRuleEtaSec(rule, lastPt, metrics, forecast, ghost) {
@@ -4995,6 +5086,7 @@
     function commitScopeChanges(scope, toastMsg) {
       if (scope === "live") {
         live.events.sort((a, b) => a.t - b.t);
+        if (live.mode === "recording") resyncMilestoneAlarms();
         renderTimeline();
         renderLiveUI();
         if (live.mode === "dropped") {
@@ -5183,6 +5275,7 @@
         if (!ev) { cancelMarkerPick(true); return false; }
         if (scope === "live") pushLiveEventUndo(`${ev.label} 이동`);
         recomputeEventAtTime(ev, ctx.points, clickedT);
+        ev.createdAt = Date.now();
         markerPick.scope = null;
         markerPick.mode = null;
         markerPick.eventId = null;
@@ -5194,8 +5287,9 @@
       if (mode === "add") {
         if (scope === "live") pushLiveEventUndo(`${addLabel} 추가`);
         const ip = interpolateAt(ctx.points, clickedT);
+        const nowMs = Date.now();
         const newEv = {
-          id: `ev-${String(addType).toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          id: `ev-${String(addType).toLowerCase()}-${nowMs}-${Math.random().toString(36).slice(2, 5)}`,
           t: clickedT,
           type: addType,
           label: addLabel,
@@ -5206,12 +5300,13 @@
           gasLabel: scope === "live" ? (live.gasLabel || `${live.gasPct}%`) : null,
           damper: scope === "live" ? live.damperPct : null,
           damperLabel: scope === "live" ? (live.damperLabel || `${live.damperPct}%`) : null,
+          createdAt: nowMs,
         };
 
         // Prevent duplicate single-occurrence milestones (e.g. re-marking 1C at 183°C replaces 186°C cleanly!)
         let replacedPrev = null;
         if (SINGLE_MILESTONE_TYPES.has(addType)) {
-          const existing = ctx.events.find(x => x.type === addType);
+          const existing = findLatestEvent(ctx.events, addType);
           if (existing) {
             replacedPrev = { t: existing.t, bt: existing.bt };
             for (let i = ctx.events.length - 1; i >= 0; i--) {
@@ -5311,6 +5406,7 @@
 
       recomputeEventAtTime(ev, ctx.points, newSec);
       ev.label = newLabel;
+      ev.createdAt = Date.now();
 
       if (gasStr) {
         ev.gasLabel = gasStr;
@@ -5382,7 +5478,7 @@
       ];
 
       board.innerHTML = defs.map(d => {
-        const ev = live.events.find(e => e.type === d.type);
+        const ev = findLatestEvent(live.events, d.type);
         if (!ev) {
           const isAddingThis = markerPick.scope === "live" && markerPick.mode === "add" && markerPick.addType === d.type;
           const addCls = canAddOnChart
@@ -5713,13 +5809,14 @@
       const ev = buildEventSnapshot(type, label, live.roastT);
       let replacedPrev = null;
       if (SINGLE_MILESTONE_TYPES.has(type)) {
-        const existing = live.events.find(x => x.type === type);
+        const existing = findLatestEvent(live.events, type);
         if (existing) {
           replacedPrev = { t: existing.t, bt: existing.bt };
           live.events = live.events.filter(x => x.type !== type);
         }
       }
       live.events.push(ev);
+      if (live.mode === "recording") resyncMilestoneAlarms();
       renderTimeline();
       renderLiveUI();
       showToast(
@@ -6451,8 +6548,8 @@
     function getAlignedPoints(batch, alignMode) {
       const pts = batch.points || [];
       if (alignMode === "fc") {
-        const fcEv = (batch.events || []).find(e => e.type === "FC");
-        const offset = fcEv ? fcEv.t : (batch.metrics.fc_s || 0);
+        const fcEv = findLatestEvent(batch.events, "FC");
+        const offset = fcEv ? fcEv.t : (batch.metrics?.fc_s || 0);
         return pts.map(p => ({ ...p, t: +(p.t - offset).toFixed(1) }));
       }
       return pts;
