@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2.2</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2.3</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -6008,6 +6008,53 @@
       };
     }
 
+    function buildBackupJsonFilename() {
+      let refBatch = null;
+      if (typeof live !== "undefined" && live.savedBatchId) {
+        const saved = store.batches.find(x => x.id === live.savedBatchId);
+        if (saved) {
+          const liveBean = document.getElementById("inputBeanName")?.value?.trim();
+          const liveWeight = parseFloat(document.getElementById("inputChargeWeight")?.value);
+          const liveCode = document.getElementById("inputBatchCode")?.value?.trim();
+          refBatch = {
+            ...saved,
+            batch_code: liveCode || saved.batch_code,
+            bean_name: liveBean || saved.bean_name,
+            charge_weight_g: (isFinite(liveWeight) && liveWeight > 0) ? liveWeight : saved.charge_weight_g,
+          };
+        }
+      }
+      if (!refBatch && typeof live !== "undefined" && Array.isArray(live.points) && live.points.length > 0) {
+        refBatch = buildDraftBatchObj();
+      }
+      if (!refBatch && typeof selectedBatchId !== "undefined" && selectedBatchId) {
+        refBatch = store.batches.find(x => x.id === selectedBatchId) || null;
+      }
+      if (!refBatch && Array.isArray(store.batches) && store.batches.length > 0) {
+        refBatch = store.batches[0];
+      }
+      if (refBatch) {
+        const stem = buildBatchFileStem(refBatch);
+        const cnt = Array.isArray(store.batches) ? store.batches.length : 0;
+        return cnt > 1 ? `${stem}_전체DB_${cnt}건.json` : `${stem}_전체DB.json`;
+      }
+      const now = new Date();
+      const d = fmtLocalDate(now);
+      const hm = `${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+      const typedBean = document.getElementById("inputBeanName")?.value?.trim();
+      const typedWeight = parseFloat(document.getElementById("inputChargeWeight")?.value);
+      if (typedBean || (isFinite(typedWeight) && typedWeight > 0)) {
+        const stem = buildBatchFileStem({
+          roast_date: d,
+          batch_code: hm,
+          bean_name: typedBean || "로스팅",
+          charge_weight_g: typedWeight,
+        });
+        return `${stem}_전체DB.json`;
+      }
+      return `${d}_${hm}_roast_cockpit_db.json`;
+    }
+
     async function syncRoastData({ latestBatch = null, reason = "auto", silent = false, allowPrompt = false } = {}) {
       // Priority 1: M1 Phidget Bridge unattended iCloud Drive auto-sync (survives reloads & works in Safari/PWA)
       if (isBridgeAutoSyncReady()) {
@@ -6581,7 +6628,7 @@
         return;
       }
       if (downloadedJson) {
-        showToast(`✅ 덮어쓰기 확정 + JSON 파일 백업 완료 (${batch.batch_code})`);
+        showToast(`✅ 덮어쓰기 확정 + JSON 저장 완료 (${buildBatchFileStem(batch)}.json)`);
         return;
       }
       showToast(wasOverwrite
@@ -7568,7 +7615,7 @@
     document.getElementById("btnSaveBatchJSON")?.addEventListener("click", async () => {
       const { batch } = await upsertSavedLiveBatch({ reason: "finish_json_export", silent: true, allowPrompt: false });
       exportBatchJSON(batch);
-      showToast(`💾 배치 JSON 저장 완료 (${batch.batch_code})`);
+      showToast(`💾 배치 JSON 저장 완료 (${buildBatchFileStem(batch)}.json)`);
     });
     document.getElementById("btnCloseFinishEdit")?.addEventListener("click", () => {
       if (live.overwriteTimer) {
@@ -7738,12 +7785,15 @@
       syncRoastData({ reason: "lot_delete", silent: true });
     });
 
-    document.getElementById("btnExportBackup").addEventListener("click", () => {
-      const now = new Date();
-      const d = fmtLocalDate(now);
-      const hm = `${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
-      downloadText(`roast_cockpit_db_${d}_${hm}.json`, JSON.stringify(store, null, 2), "application/json;charset=utf-8");
-      showToast(`💾 전체 로스팅 데이터 JSON 저장 완료 (${store.batches.length}건)`);
+    document.getElementById("btnExportBackup").addEventListener("click", async () => {
+      if (live.mode === "dropped" && live.savedBatchId && live.overwriteTimer) {
+        clearTimeout(live.overwriteTimer);
+        live.overwriteTimer = null;
+        await upsertSavedLiveBatch({ reason: "backup_flush", silent: true, allowPrompt: false });
+      }
+      const filename = buildBackupJsonFilename();
+      downloadText(filename, JSON.stringify(store, null, 2), "application/json;charset=utf-8");
+      showToast(`💾 JSON 저장 완료 (${filename})`);
     });
     document.getElementById("inputRestoreBackup").addEventListener("change", async e => {
       const file = e.target.files?.[0];
@@ -8122,13 +8172,15 @@
       });
     }
     document.getElementById("btnCopyFinishReport").addEventListener("click", async () => {
-      const md = buildBatchMarkdown(buildDraftBatchObj());
+      const draft = buildDraftBatchObj();
+      const md = buildBatchMarkdown(draft);
       try {
         await navigator.clipboard.writeText(md);
         showToast("주요 리포트(마크다운) 클립보드 복사 완료");
       } catch (_) {
-        downloadText("roast_report_draft.md", md, "text/markdown;charset=utf-8");
-        showToast("주요 리포트 파일 다운로드 완료");
+        const fname = `${buildBatchFileStem(draft)}_리포트.md`;
+        downloadText(fname, md, "text/markdown;charset=utf-8");
+        showToast(`주요 리포트 파일 저장 완료 (${fname})`);
       }
     });
 
