@@ -32,7 +32,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-BRIDGE_VERSION = "1.2.0"
+BRIDGE_VERSION = "1.2.1"
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 MAX_WS_PAYLOAD_BYTES = 32 * 1024 * 1024  # 32 MB for full roast DB auto-sync
 
@@ -523,13 +523,20 @@ class RoastBridgeServer:
         report_filename: Optional[str],
         report_md: Optional[str],
         ecount_csv: Optional[str],
+        batch_filename: Optional[str] = None,
+        batch_json: Optional[str] = None,
+        batch_prefix: Optional[str] = None,
     ) -> List[str]:
         written: List[str] = []
         self.sync_dir.mkdir(parents=True, exist_ok=True)
         reports_dir = self.sync_dir / "reports"
+        batches_dir = self.sync_dir / "batches"
         exports_dir = self.sync_dir / "exports"
         reports_dir.mkdir(parents=True, exist_ok=True)
+        batches_dir.mkdir(parents=True, exist_ok=True)
         exports_dir.mkdir(parents=True, exist_ok=True)
+
+        safe_prefix = sanitize_filename(batch_prefix, fallback="") if batch_prefix else ""
 
         if db_text is not None:
             db_path = self.sync_dir / "roast_cockpit_db.json"
@@ -542,10 +549,31 @@ class RoastBridgeServer:
             atomic_write_text(db_path, db_text)
             written.append("roast_cockpit_db.json")
 
+        if batch_json is not None and batch_filename:
+            safe_batch = sanitize_filename(batch_filename, fallback="roast_batch.json")
+            if not safe_batch.lower().endswith(".json"):
+                safe_batch += ".json"
+            if safe_prefix and safe_batch.startswith(safe_prefix):
+                for old in batches_dir.iterdir():
+                    if old.is_file() and old.name.startswith(safe_prefix) and old.name.lower().endswith(".json") and old.name != safe_batch:
+                        try:
+                            old.unlink()
+                        except Exception:
+                            pass
+            atomic_write_text(batches_dir / safe_batch, batch_json)
+            written.append(f"batches/{safe_batch}")
+
         if report_md is not None and report_filename:
             safe_name = sanitize_filename(report_filename, fallback="roast_report.md")
             if not safe_name.lower().endswith(".md"):
                 safe_name += ".md"
+            if safe_prefix and safe_name.startswith(safe_prefix):
+                for old in reports_dir.iterdir():
+                    if old.is_file() and old.name.startswith(safe_prefix) and old.name.lower().endswith(".md") and old.name != safe_name:
+                        try:
+                            old.unlink()
+                        except Exception:
+                            pass
             atomic_write_text(reports_dir / safe_name, report_md)
             written.append(f"reports/{safe_name}")
             self.last_sync_report = safe_name
@@ -727,6 +755,15 @@ class RoastBridgeServer:
             report_filename = data.get("reportFilename")
             report_md = data.get("reportMd") if isinstance(data.get("reportMd"), str) else None
             ecount_csv = data.get("ecountCsv") if isinstance(data.get("ecountCsv"), str) else None
+            batch_filename = data.get("batchFilename")
+            batch_val = data.get("batchJson")
+            if isinstance(batch_val, dict):
+                batch_json: Optional[str] = json.dumps(batch_val, ensure_ascii=False, indent=2)
+            elif isinstance(batch_val, str):
+                batch_json = batch_val
+            else:
+                batch_json = None
+            batch_prefix = data.get("batchPrefix")
 
             loop = asyncio.get_running_loop()
             try:
@@ -737,6 +774,9 @@ class RoastBridgeServer:
                     str(report_filename) if report_filename else None,
                     report_md,
                     ecount_csv,
+                    str(batch_filename) if batch_filename else None,
+                    batch_json,
+                    str(batch_prefix) if batch_prefix else None,
                 )
                 print(
                     f"[AutoSync] ({reason}) wrote {', '.join(written)} -> {self.sync_dir}",

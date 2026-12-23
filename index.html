@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2.1</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2.2</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -2300,9 +2300,13 @@
               updateSyncBadgeUI();
               if (!bridge.lastSyncSilent) {
                 const modeTxt = msg.mode === "icloud" ? "M1 iCloud" : "M1 폴더";
+                const batchFile = (msg.files || []).find(f => f.startsWith("batches/"));
                 const rpt = (msg.files || []).find(f => f.startsWith("reports/"));
-                showToast(rpt
-                  ? `☁️ ${modeTxt} 자동 저장 완료 (${rpt.replace(/^reports\//, "")})`
+                const savedName = batchFile
+                  ? batchFile.replace(/^batches\//, "")
+                  : (rpt ? rpt.replace(/^reports\//, "") : "");
+                showToast(savedName
+                  ? `☁️ ${modeTxt} 자동 저장 완료 (${savedName})`
                   : `☁️ ${modeTxt} DB 자동 동기화 완료`);
               }
             } else {
@@ -5972,6 +5976,38 @@
       return "\uFEFF" + [header, ...rows].join("\n");
     }
 
+    function formatChargeWeightShort(chargeG) {
+      const g = Number(chargeG);
+      if (!isFinite(g) || g <= 0) return "";
+      if (g >= 1000) {
+        const kg = +(g / 1000).toFixed(2);
+        return `${kg}kg`;
+      }
+      return `${Math.round(g)}g`;
+    }
+
+    function buildBatchFileStem(b) {
+      if (!b) return `roast_${fmtLocalDate(new Date())}`;
+      const dateStr = String(b.roast_date || fmtLocalDate(new Date())).trim();
+      const codeStr = String(b.batch_code || "").replace(/[\\/:*?"<>|\s]+/g, "_").replace(/^_+|_+$/g, "");
+      const beanStr = String(b.bean_name || "원두")
+        .trim()
+        .replace(/[\\/:*?"<>|\s]+/g, "_")
+        .replace(/_+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 28);
+      const weightStr = formatChargeWeightShort(b.charge_weight_g);
+      return [dateStr, codeStr, beanStr, weightStr].filter(Boolean).join("_");
+    }
+
+    function buildBatchJsonPayload(b) {
+      return {
+        schema: "roast-cockpit-batch-v1",
+        exported_at: new Date().toISOString(),
+        batch: b,
+      };
+    }
+
     async function syncRoastData({ latestBatch = null, reason = "auto", silent = false, allowPrompt = false } = {}) {
       // Priority 1: M1 Phidget Bridge unattended iCloud Drive auto-sync (survives reloads & works in Safari/PWA)
       if (isBridgeAutoSyncReady()) {
@@ -5983,8 +6019,14 @@
           ecountCsv: buildEcountCSVText(store.batches),
         };
         if (latestBatch) {
-          payload.reportFilename = `${latestBatch.roast_date}_${latestBatch.batch_code}_리포트.md`;
+          const stem = buildBatchFileStem(latestBatch);
+          payload.reportFilename = `${stem}_리포트.md`;
           payload.reportMd = buildBatchMarkdown(latestBatch);
+          payload.batchFilename = `${stem}.json`;
+          payload.batchJson = JSON.stringify(buildBatchJsonPayload(latestBatch), null, 2);
+          if (latestBatch.roast_date && latestBatch.batch_code) {
+            payload.batchPrefix = `${latestBatch.roast_date}_${latestBatch.batch_code}_`;
+          }
         }
         const sent = sendBridgeCmd(payload);
         if (sent) return { ok: true, via: "bridge" };
@@ -6003,7 +6045,10 @@
       if (syncDirHandle) {
         const ok = await syncToConnectedFolder(latestBatch, silent);
         if (ok) {
-          if (!silent) showToast(`☁️ [${syncDirHandle.name}/ROAST_COCKPIT_v2] 리포트 자동 업로드 완료!`);
+          if (!silent) {
+            const savedHint = latestBatch ? ` (${buildBatchFileStem(latestBatch)}.json)` : "";
+            showToast(`☁️ [${syncDirHandle.name}/ROAST_COCKPIT_v2] 자동 업로드 완료!${savedHint}`);
+          }
           return { ok: true, via: "browser_folder" };
         }
       }
@@ -6017,7 +6062,7 @@
         return;
       }
       if (!window.showDirectoryPicker) {
-        showToast("M1 브릿지를 연결하면 Safari에서도 iCloud 무인 자동저장됩니다. (미연결 시 .md 자동 다운로드)");
+        showToast("M1 브릿지를 연결하면 Safari에서도 iCloud 무인 자동저장됩니다. (미연결 시 .json 자동 다운로드)");
         return;
       }
 
@@ -6067,6 +6112,18 @@
       await w.close();
     }
 
+    async function cleanupRenamedFolderFiles(dirHandle, prefix, keepName, ext) {
+      if (!prefix || typeof dirHandle?.entries !== "function" || typeof dirHandle?.removeEntry !== "function") return;
+      try {
+        const lowerExt = ext.toLowerCase();
+        for await (const [name, handle] of dirHandle.entries()) {
+          if (handle.kind === "file" && name !== keepName && name.startsWith(prefix) && name.toLowerCase().endsWith(lowerExt)) {
+            await dirHandle.removeEntry(name).catch(() => {});
+          }
+        }
+      } catch (_) {}
+    }
+
     async function syncToConnectedFolder(latestBatch, silent = false) {
       if (!syncDirHandle) return false;
       try {
@@ -6082,12 +6139,24 @@
         }
         const appDir = await syncDirHandle.getDirectoryHandle("ROAST_COCKPIT_v2", { create: true });
         const reportsDir = await appDir.getDirectoryHandle("reports", { create: true });
+        const batchesDir = await appDir.getDirectoryHandle("batches", { create: true });
         const exportsDir = await appDir.getDirectoryHandle("exports", { create: true });
 
         await writeTextFile(appDir, "roast_cockpit_db.json", JSON.stringify(store, null, 2));
         if (latestBatch) {
+          const stem = buildBatchFileStem(latestBatch);
+          const jsonName = `${stem}.json`;
+          const mdName = `${stem}_리포트.md`;
+          const prefix = (latestBatch.roast_date && latestBatch.batch_code)
+            ? `${latestBatch.roast_date}_${latestBatch.batch_code}_`
+            : "";
+          if (prefix) {
+            await cleanupRenamedFolderFiles(batchesDir, prefix, jsonName, ".json");
+            await cleanupRenamedFolderFiles(reportsDir, prefix, mdName, ".md");
+          }
           const md = buildBatchMarkdown(latestBatch);
-          await writeTextFile(reportsDir, `${latestBatch.roast_date}_${latestBatch.batch_code}_리포트.md`, md);
+          await writeTextFile(batchesDir, jsonName, JSON.stringify(buildBatchJsonPayload(latestBatch), null, 2));
+          await writeTextFile(reportsDir, mdName, md);
         }
         await writeTextFile(exportsDir, "ecount_latest.csv", buildEcountCSVText(store.batches));
         lastBrowserSyncTs = Math.round(Date.now() / 1000);
@@ -6171,15 +6240,10 @@
 
     function exportBatchJSON(b) {
       if (!b) return;
-      const safeBean = String(b.bean_name || "batch").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
-      const payload = {
-        schema: "roast-cockpit-batch-v1",
-        exported_at: new Date().toISOString(),
-        batch: b,
-      };
+      const stem = buildBatchFileStem(b);
       downloadText(
-        `${b.roast_date}_${b.batch_code}_${safeBean}.json`,
-        JSON.stringify(payload, null, 2),
+        `${stem}.json`,
+        JSON.stringify(buildBatchJsonPayload(b), null, 2),
         "application/json;charset=utf-8"
       );
     }
@@ -7006,23 +7070,9 @@
     }
 
     function exportObsidianMD(b) {
-      const m = b.metrics;
-      const md = [
-        `# ${b.roast_date} ${b.bean_name} (${b.batch_code})`, ``,
-        `| 항목 | 값 |`, `|---|---|`,
-        `| 로스터기 | 오즈터크 5kg |`,
-        `| 투입 / 배출 중량 | ${b.charge_weight_g}g → ${b.drop_weight_g || "-"}g (감량률 **${b.loss_rate_pct ?? "-"}%**) |`,
-        `| 총 로스팅 시간 | ${fmtMMSS(m.total_s)} |`,
-        `| 배출 온도 (Drop BT) | ${m.drop_bt ?? "-"} °C |`,
-        `| DTR / AUC | **${m.dtr}%** (${fmtMMSS(m.dev_s)}) / AUC **${m.auc ?? "-"}** |`,
-        `| 구간 비율 | 건조 ${m.drying_pct}% : 마이야르 ${m.maillard_pct}% : 디벨롭 ${m.dtr}% |`,
-        `| 진단 | ${m.diagnosis} |`, ``,
-        `## 이벤트 로그`, `| 시간 | 유형 | 내용 | BT (°C) |`, `|---|---|---|---|`,
-        ...(b.events || []).map(ev => `| ${fmtMMSS(ev.t)} | ${ev.type} | ${ev.label} | ${ev.bt ?? "-"} |`),
-        ``, `## 메모`, b.roast_notes || "-",
-      ].join("\n");
-      downloadText(`${b.roast_date}_${b.batch_code}.md`, md, "text/markdown;charset=utf-8");
-      showToast("Obsidian 마크다운(.md) 다운로드 완료");
+      const stem = buildBatchFileStem(b);
+      downloadText(`${stem}.md`, buildBatchMarkdown(b), "text/markdown;charset=utf-8");
+      showToast(`Obsidian 마크다운(.md) 저장 완료 (${stem}.md)`);
     }
 
     function exportEcountCSV(batches) {
@@ -7032,15 +7082,16 @@
         `"${b.bean_name.replace(/"/g, '""')}"`, "원두", ((b.drop_weight_g || 0) / 1000).toFixed(3), "kg",
         b.charge_weight_g || 0, b.loss_rate_pct ?? "", `"${(b.roast_notes || b.metrics.diagnosis).replace(/"/g, '""')}"`,
       ].join(","));
-      downloadText(`ecount_roast_${new Date().toISOString().slice(0, 10)}.csv`, "\uFEFF" + [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+      downloadText(`ecount_roast_${fmtLocalDate(new Date())}.csv`, "\uFEFF" + [header, ...rows].join("\n"), "text/csv;charset=utf-8");
       showToast("이카운트 ERP CSV 다운로드 완료");
     }
 
     function exportDetailCSV(b) {
+      const stem = buildBatchFileStem(b);
       const header = "time_s,mmss,bt_c,et_c,ror_c_per_min";
       const rows = (b.points || []).map(p => `${p.t},${fmtMMSS(p.t)},${p.bt},${p.et},${p.ror}`);
-      downloadText(`${b.batch_code}_profile.csv`, "\uFEFF" + [header, ...rows].join("\n"), "text/csv;charset=utf-8");
-      showToast("배치 상세 CSV 다운로드 완료");
+      downloadText(`${stem}_profile.csv`, "\uFEFF" + [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+      showToast(`배치 상세 CSV 저장 완료 (${stem}_profile.csv)`);
     }
 
     function parseAlogText(text, filename) {
@@ -7635,7 +7686,7 @@
     });
     document.getElementById("btnExportDetailJSON")?.addEventListener("click", () => {
       const b = store.batches.find(x => x.id === selectedBatchId);
-      if (b) { exportBatchJSON(b); showToast(`배치 JSON 저장 완료 (${b.batch_code})`); }
+      if (b) { exportBatchJSON(b); showToast(`배치 JSON 저장 완료 (${buildBatchFileStem(b)}.json)`); }
     });
     document.getElementById("btnExportObsidian").addEventListener("click", () => { const b = store.batches.find(x => x.id === selectedBatchId); if (b) exportObsidianMD(b); });
     document.getElementById("btnExportDetailCSV").addEventListener("click", () => { const b = store.batches.find(x => x.id === selectedBatchId); if (b) exportDetailCSV(b); });
