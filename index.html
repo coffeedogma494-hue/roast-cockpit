@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2.3</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2.4</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -439,10 +439,14 @@
             <span class="text-[11px] text-[var(--muted-foreground)] block">예열 목표 (°C)</span>
             <input id="inputChargeTemp" type="number" min="120" max="220" step="1" value="158" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] tabular-nums">
           </label>
-          <label class="space-y-1 col-span-1 sm:col-span-3 lg:col-span-2">
+          <div class="space-y-1 col-span-1 sm:col-span-3 lg:col-span-2">
             <span class="text-[11px] text-[var(--muted-foreground)] block">고스트 커브</span>
-            <select id="selectGhost" class="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"></select>
-          </label>
+            <div class="flex items-center gap-1">
+              <select id="selectGhost" class="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"></select>
+              <button id="btnPickGhostFile" type="button" class="shrink-0 text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition" title="iCloud 등 연결된 로그 폴더 또는 파일(.json / .alog)에서 고스트 커브 선택">📂</button>
+              <input id="inputGhostFile" type="file" accept=".json,.alog,.txt" class="hidden">
+            </div>
+          </div>
           <label class="space-y-1 col-span-1 sm:col-span-3 lg:col-span-2">
             <span class="text-[11px] text-[var(--muted-foreground)] block">생두 Lot</span>
             <select id="selectLot" class="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"></select>
@@ -1325,6 +1329,31 @@
         <div class="flex items-center gap-1.5">
           <button id="btnCancelEditEv" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">취소</button>
           <button id="btnSaveEditEv" type="button" class="text-xs font-bold px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ghost Curve Log File Picker Modal (iCloud / Bridge / Connected Folder) -->
+  <div id="ghostPickerModal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-2xl p-4 space-y-3 text-xs">
+      <div class="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold">고스트 커브 로그 선택</h3>
+          <p id="ghostPickerSubtitle" class="text-[11px] text-[var(--muted-foreground)] truncate mt-0.5">연결된 저장 폴더의 로그 목록</p>
+        </div>
+        <button id="btnCloseGhostPicker" type="button" class="text-sm px-2 py-0.5 rounded hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">×</button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <input id="inputGhostPickerSearch" type="text" placeholder="파일명 / 생두명 / 날짜 검색..." class="flex-1 text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        <button id="btnGhostPickerRefresh" type="button" class="text-[11px] px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">새로고침</button>
+      </div>
+      <div id="ghostPickerList" class="max-h-72 overflow-y-auto divide-y divide-[var(--border)] border border-[var(--border)] rounded-lg bg-[var(--background)]"></div>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+        <button id="btnGhostClear" type="button" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]">고스트 없음</button>
+        <div class="flex items-center gap-1.5">
+          <button id="btnGhostBrowseNative" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">📁 파일 직접 선택...</button>
+          <button id="btnGhostPickerCancel" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">닫기</button>
         </div>
       </div>
     </div>
@@ -2342,6 +2371,10 @@
             } else {
               showToast(`폴더 경로: ${msg.dir}${msg.error ? ` (${msg.error})` : ""}`);
             }
+          } else if (msg.type === "sync_batches") {
+            handleBridgeGhostFileList(msg);
+          } else if (msg.type === "sync_batch_file") {
+            handleBridgeGhostFileContent(msg);
           }
         } catch (_) {}
       };
@@ -4961,9 +4994,204 @@
       el._t = setTimeout(() => el.classList.add("hidden"), 2400);
     }
 
+    const EXTERNAL_GHOST_ID = "__external_ghost__";
+    let externalGhostBatch = null;
+    let ghostPickerFiles = [];
+    let ghostPickerSource = "none"; // "bridge" | "handle" | "none"
+
     function getSelectedGhost() {
-      const id = document.getElementById("selectGhost").value;
+      const sel = document.getElementById("selectGhost");
+      const id = sel ? sel.value : "";
+      if (!id) return null;
+      if (id === EXTERNAL_GHOST_ID) return externalGhostBatch;
       return store.batches.find(b => b.id === id) || null;
+    }
+
+    function parseGhostLogText(text, filename) {
+      const low = String(filename || "").toLowerCase();
+      if (low.endsWith(".alog") || (text.trim().startsWith("{") && /['"]timex['"]\s*:/.test(text) && !/"points"\s*:/.test(text))) {
+        const b = parseAlogText(text, filename);
+        b.source_filename = filename;
+        return b;
+      }
+      const parsed = JSON.parse(text);
+      let single = null;
+      if (parsed && parsed.batch && Array.isArray(parsed.batch.points)) {
+        single = parsed.batch;
+      } else if (parsed && Array.isArray(parsed.points)) {
+        single = parsed;
+      } else if (parsed && Array.isArray(parsed.batches) && parsed.batches.length) {
+        single = parsed.batches.find(x => Array.isArray(x.points) && x.points.length > 1) || parsed.batches[0];
+      }
+      if (!single || !Array.isArray(single.points) || single.points.length < 2) {
+        throw new Error("유효한 로스팅 온도 포인트(points)가 없습니다.");
+      }
+      const pts = single.points
+        .filter(p => p && typeof p.t === "number" && typeof p.bt === "number" && isFinite(p.t) && isFinite(p.bt))
+        .map(p => ({ ...p }));
+      if (pts.length < 2) throw new Error("유효한 BT 곡선 데이터가 부족합니다.");
+      computeRoRSeries(pts, getRorSpan());
+      const evs = Array.isArray(single.events) ? single.events.map(e => ({ ...e })) : [];
+      const metrics = single.metrics && typeof single.metrics === "object"
+        ? { ...single.metrics }
+        : calcMetrics(pts, evs, single.charge_weight_g || 1000, single.drop_weight_g || 0);
+      if (!metrics.total_s) metrics.total_s = pts[pts.length - 1].t;
+      return {
+        ...single,
+        id: EXTERNAL_GHOST_ID,
+        bean_name: single.bean_name || String(filename || "외부 로그").replace(/\.(json|alog|txt)$/i, ""),
+        points: pts,
+        events: evs,
+        metrics,
+        source_filename: filename || "",
+      };
+    }
+
+    function applyExternalGhostBatch(batch, filename = "") {
+      externalGhostBatch = {
+        ...batch,
+        id: EXTERNAL_GHOST_ID,
+        source_filename: filename || batch.source_filename || "",
+      };
+      const ghostSel = document.getElementById("selectGhost");
+      renderSelectors();
+      if (ghostSel) ghostSel.value = EXTERNAL_GHOST_ID;
+      renderLiveUI();
+      const totalS = externalGhostBatch.metrics?.total_s ?? (externalGhostBatch.points[externalGhostBatch.points.length - 1]?.t || 0);
+      const label = externalGhostBatch.source_filename || externalGhostBatch.bean_name || "로그";
+      showToast(`👻 고스트 로드 완료: ${label} (${fmtMMSS(totalS)} · ${externalGhostBatch.points.length}pt)`);
+    }
+
+    function closeGhostPickerModal() {
+      document.getElementById("ghostPickerModal")?.classList.add("hidden");
+    }
+
+    function renderGhostPickerList() {
+      const listEl = document.getElementById("ghostPickerList");
+      const q = (document.getElementById("inputGhostPickerSearch")?.value || "").trim().toLowerCase();
+      if (!listEl) return;
+      const filtered = q
+        ? ghostPickerFiles.filter(f => String(f.name || "").toLowerCase().includes(q))
+        : ghostPickerFiles;
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-[var(--muted-foreground)]">${
+          ghostPickerFiles.length ? "검색 결과가 없습니다." : "아직 저장된 배치 로그(.json/.alog)가 없습니다. 아래 [📁 파일 직접 선택...]을 이용해 주세요."
+        }</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map(f => {
+        const kb = f.size ? `${Math.max(1, Math.round(f.size / 1024))}KB` : "";
+        const meta = [f.mtime || "", kb].filter(Boolean).join(" · ");
+        return `
+          <button type="button" data-ghost-file="${escHtml(f.name)}" class="ghost-file-row w-full text-left px-3 py-2 hover:bg-[var(--secondary)] transition flex items-center justify-between gap-2">
+            <span class="font-medium text-xs truncate">${escHtml(f.name)}</span>
+            <span class="text-[11px] font-mono text-[var(--muted-foreground)] shrink-0 tabular-nums">${escHtml(meta)}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function handleBridgeGhostFileList(msg) {
+      const subEl = document.getElementById("ghostPickerSubtitle");
+      if (!msg.ok) {
+        if (subEl) subEl.textContent = `목록 조회 실패: ${msg.error || "오류"}`;
+        ghostPickerFiles = [];
+        renderGhostPickerList();
+        return;
+      }
+      const modeLabel = msg.mode === "icloud" ? "M1 iCloud Drive" : "M1 연결 폴더";
+      if (subEl) subEl.textContent = `${modeLabel}: ${msg.dir} (${(msg.files || []).length}개)`;
+      ghostPickerSource = "bridge";
+      ghostPickerFiles = Array.isArray(msg.files) ? msg.files : [];
+      renderGhostPickerList();
+    }
+
+    function handleBridgeGhostFileContent(msg) {
+      if (!msg.ok) {
+        showToast(`⚠️ 고스트 파일 열기 실패: ${msg.error || "오류"}`);
+        return;
+      }
+      try {
+        const batch = parseGhostLogText(msg.content, msg.name);
+        applyExternalGhostBatch(batch, msg.name);
+        closeGhostPickerModal();
+      } catch (err) {
+        showToast(`⚠️ 고스트 파싱 실패 (${msg.name}): ${err.message}`);
+      }
+    }
+
+    async function loadGhostFilesFromDirHandle(handle) {
+      const subEl = document.getElementById("ghostPickerSubtitle");
+      const listEl = document.getElementById("ghostPickerList");
+      if (listEl) listEl.innerHTML = `<div class="p-6 text-center text-xs text-[var(--muted-foreground)]">불러오는 중...</div>`;
+      try {
+        let targetDir = handle;
+        try {
+          targetDir = await handle.getDirectoryHandle("ROAST_COCKPIT_v2", { create: false });
+        } catch (_) {}
+        try {
+          targetDir = await targetDir.getDirectoryHandle("batches", { create: false });
+        } catch (_) {}
+        const files = [];
+        for await (const [name, entry] of targetDir.entries()) {
+          if (entry.kind !== "file") continue;
+          const low = name.toLowerCase();
+          if (!(low.endsWith(".json") || low.endsWith(".alog")) || name.startsWith(".")) continue;
+          try {
+            const f = await entry.getFile();
+            const d = new Date(f.lastModified);
+            const mtime = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+            files.push({ name, size: f.size, mtime, ts: f.lastModified, handle: entry });
+          } catch (_) {}
+        }
+        files.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        ghostPickerSource = "handle";
+        ghostPickerFiles = files.slice(0, 200);
+        if (subEl) subEl.textContent = `연결 폴더: ${handle.name}/ROAST_COCKPIT_v2/batches (${ghostPickerFiles.length}개)`;
+        renderGhostPickerList();
+      } catch (err) {
+        if (subEl) subEl.textContent = `폴더 읽기 실패: ${err.message}`;
+        ghostPickerFiles = [];
+        renderGhostPickerList();
+      }
+    }
+
+    async function openGhostFilePicker() {
+      const modal = document.getElementById("ghostPickerModal");
+      const subEl = document.getElementById("ghostPickerSubtitle");
+      const listEl = document.getElementById("ghostPickerList");
+      const searchEl = document.getElementById("inputGhostPickerSearch");
+      if (searchEl) searchEl.value = "";
+
+      if (isBridgeAutoSyncReady()) {
+        modal?.classList.remove("hidden");
+        if (subEl) subEl.textContent = `연결된 M1 폴더 조회 중... (${bridge.sync?.dir || ""}/batches)`;
+        if (listEl) listEl.innerHTML = `<div class="p-6 text-center text-xs text-[var(--muted-foreground)]">불러오는 중...</div>`;
+        sendBridgeCmd({ cmd: "sync_list_batches" });
+        return;
+      }
+
+      if (typeof syncDirHandle !== "undefined" && syncDirHandle) {
+        modal?.classList.remove("hidden");
+        await loadGhostFilesFromDirHandle(syncDirHandle);
+        return;
+      }
+
+      if (typeof rememberedDirHandle !== "undefined" && rememberedDirHandle && typeof rememberedDirHandle.requestPermission === "function") {
+        try {
+          const perm = await rememberedDirHandle.requestPermission({ mode: "readwrite" });
+          if (perm === "granted") {
+            syncDirHandle = rememberedDirHandle;
+            updateSyncBadgeUI();
+            modal?.classList.remove("hidden");
+            await loadGhostFilesFromDirHandle(syncDirHandle);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      // Fallback: open native OS file picker (iCloud Drive / Finder)
+      document.getElementById("inputGhostFile")?.click();
     }
 
     function escHtml(s) {
@@ -4994,14 +5222,18 @@
     function renderSelectors() {
       const ghostSel = document.getElementById("selectGhost");
       const prevGhost = ghostSel.value;
-      ghostSel.innerHTML = `<option value="">고스트 없음</option>` + store.batches.map(b =>
-        `<option value="${b.id}" ${b.id === prevGhost || (!prevGhost && b.is_master) ? "selected" : ""}>${b.is_master ? "★ " : ""}${b.bean_name} (${fmtMMSS(b.metrics.total_s)})</option>`
+      const extOpt = externalGhostBatch
+        ? `<option value="${EXTERNAL_GHOST_ID}" ${prevGhost === EXTERNAL_GHOST_ID ? "selected" : ""}>📂 ${escHtml(externalGhostBatch.source_filename || externalGhostBatch.bean_name)} (${fmtMMSS(externalGhostBatch.metrics?.total_s || 0)})</option>`
+        : "";
+      // Default is always "고스트 없음" ("") — never auto-select master batch
+      ghostSel.innerHTML = `<option value="" ${!prevGhost ? "selected" : ""}>고스트 없음</option>` + extOpt + store.batches.map(b =>
+        `<option value="${b.id}" ${b.id === prevGhost ? "selected" : ""}>${b.is_master ? "★ " : ""}${escHtml(b.bean_name)} (${fmtMMSS(b.metrics.total_s)})</option>`
       ).join("");
 
       const lotSel = document.getElementById("selectLot");
       const prevLot = lotSel.value;
       lotSel.innerHTML = `<option value="">연결 안 함</option>` + store.lots.map(l =>
-        `<option value="${l.id}" ${l.id === prevLot ? "selected" : ""}>${l.name} (${(l.remaining_weight_g / 1000).toFixed(1)}kg)</option>`
+        `<option value="${l.id}" ${l.id === prevLot ? "selected" : ""}>${escHtml(l.name)} (${(l.remaining_weight_g / 1000).toFixed(1)}kg)</option>`
       ).join("");
     }
 
@@ -7655,6 +7887,65 @@
 
     document.getElementById("btnResumeFromDrop").addEventListener("click", resumeFromDrop);
     document.getElementById("selectGhost").addEventListener("change", renderLiveUI);
+    document.getElementById("btnPickGhostFile")?.addEventListener("click", openGhostFilePicker);
+    document.getElementById("inputGhostFile")?.addEventListener("change", async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const batch = parseGhostLogText(await file.text(), file.name);
+        applyExternalGhostBatch(batch, file.name);
+        closeGhostPickerModal();
+      } catch (err) {
+        showToast(`⚠️ 고스트 파일 불러오기 실패: ${err.message}`);
+      }
+      e.target.value = "";
+    });
+    document.getElementById("btnCloseGhostPicker")?.addEventListener("click", closeGhostPickerModal);
+    document.getElementById("btnGhostPickerCancel")?.addEventListener("click", closeGhostPickerModal);
+    document.getElementById("ghostPickerModal")?.addEventListener("click", e => {
+      if (e.target && e.target.id === "ghostPickerModal") closeGhostPickerModal();
+    });
+    document.getElementById("inputGhostPickerSearch")?.addEventListener("input", renderGhostPickerList);
+    document.getElementById("btnGhostPickerRefresh")?.addEventListener("click", () => {
+      if (isBridgeAutoSyncReady()) {
+        sendBridgeCmd({ cmd: "sync_list_batches" });
+      } else if (syncDirHandle) {
+        loadGhostFilesFromDirHandle(syncDirHandle);
+      }
+    });
+    document.getElementById("btnGhostClear")?.addEventListener("click", () => {
+      const sel = document.getElementById("selectGhost");
+      externalGhostBatch = null;
+      if (sel) sel.value = "";
+      renderSelectors();
+      renderLiveUI();
+      closeGhostPickerModal();
+      showToast("고스트 커브를 '없음'으로 설정했습니다.");
+    });
+    document.getElementById("btnGhostBrowseNative")?.addEventListener("click", () => {
+      document.getElementById("inputGhostFile")?.click();
+    });
+    document.getElementById("ghostPickerList")?.addEventListener("click", async e => {
+      const row = e.target.closest(".ghost-file-row");
+      if (!row) return;
+      const fname = row.dataset.ghostFile;
+      if (!fname) return;
+      if (ghostPickerSource === "bridge" && isBridgeAutoSyncReady()) {
+        sendBridgeCmd({ cmd: "sync_read_batch", filename: fname });
+        return;
+      }
+      const entryObj = ghostPickerFiles.find(f => f.name === fname);
+      if (entryObj && entryObj.handle) {
+        try {
+          const f = await entryObj.handle.getFile();
+          const batch = parseGhostLogText(await f.text(), fname);
+          applyExternalGhostBatch(batch, fname);
+          closeGhostPickerModal();
+        } catch (err) {
+          showToast(`⚠️ 고스트 파일 열기 실패: ${err.message}`);
+        }
+      }
+    });
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => activateTab(btn.dataset.tab));

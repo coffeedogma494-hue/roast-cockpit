@@ -32,7 +32,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-BRIDGE_VERSION = "1.2.1"
+BRIDGE_VERSION = "1.2.2"
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 MAX_WS_PAYLOAD_BYTES = 32 * 1024 * 1024  # 32 MB for full roast DB auto-sync
 
@@ -596,6 +596,49 @@ class RoastBridgeServer:
             raise ValueError("roast_cockpit_db.json 형식이 올바르지 않습니다.")
         return True, parsed, time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(db_path.stat().st_mtime))
 
+    def _sync_list_batches_blocking(self) -> List[Dict[str, Any]]:
+        batches_dir = self.sync_dir / "batches"
+        if not batches_dir.exists():
+            return []
+        entries: List[Tuple[float, Dict[str, Any]]] = []
+        for p in batches_dir.iterdir():
+            if not p.is_file():
+                continue
+            low = p.name.lower()
+            if not (low.endswith(".json") or low.endswith(".alog")):
+                continue
+            if p.name.startswith("."):
+                continue
+            try:
+                st = p.stat()
+                entries.append(
+                    (
+                        st.st_mtime,
+                        {
+                            "name": p.name,
+                            "size": st.st_size,
+                            "mtime": time.strftime("%Y-%m-%d %H:%M", time.localtime(st.st_mtime)),
+                        },
+                    )
+                )
+            except OSError:
+                continue
+        entries.sort(key=lambda x: x[0], reverse=True)
+        return [item for _, item in entries[:200]]
+
+    def _sync_read_batch_blocking(self, filename: str) -> Tuple[str, str]:
+        safe_name = sanitize_filename(filename, fallback="")
+        if not safe_name:
+            raise ValueError("잘못된 파일명입니다.")
+        low = safe_name.lower()
+        if not (low.endswith(".json") or low.endswith(".alog")):
+            raise ValueError(".json 또는 .alog 파일만 열 수 있습니다.")
+        batches_dir = (self.sync_dir / "batches").resolve()
+        target = (batches_dir / safe_name).resolve()
+        if target.parent != batches_dir or not target.is_file():
+            raise FileNotFoundError(f"파일을 찾을 수 없습니다: {safe_name}")
+        return safe_name, target.read_text(encoding="utf-8")
+
     async def handle_connection(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer = str(writer.get_extra_info("peername"))
         try:
@@ -838,6 +881,64 @@ class RoastBridgeServer:
                             "ok": False,
                             "exists": False,
                             "dir": str(self.sync_dir),
+                            "error": str(exc),
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+        elif cmd == "sync_list_batches":
+            loop = asyncio.get_running_loop()
+            try:
+                files = await loop.run_in_executor(None, self._sync_list_batches_blocking)
+                await client.send_text(
+                    json.dumps(
+                        {
+                            "type": "sync_batches",
+                            "ok": True,
+                            "mode": self.sync_mode,
+                            "dir": str(self.sync_dir / "batches"),
+                            "files": files,
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+            except Exception as exc:
+                await client.send_text(
+                    json.dumps(
+                        {
+                            "type": "sync_batches",
+                            "ok": False,
+                            "mode": self.sync_mode,
+                            "dir": str(self.sync_dir / "batches"),
+                            "files": [],
+                            "error": str(exc),
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+        elif cmd == "sync_read_batch":
+            fname = str(data.get("filename") or "")
+            loop = asyncio.get_running_loop()
+            try:
+                safe_name, text = await loop.run_in_executor(None, self._sync_read_batch_blocking, fname)
+                await client.send_text(
+                    json.dumps(
+                        {
+                            "type": "sync_batch_file",
+                            "ok": True,
+                            "name": safe_name,
+                            "content": text,
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+            except Exception as exc:
+                await client.send_text(
+                    json.dumps(
+                        {
+                            "type": "sync_batch_file",
+                            "ok": False,
+                            "name": fname,
                             "error": str(exc),
                         },
                         ensure_ascii=False,
