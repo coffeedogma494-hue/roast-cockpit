@@ -96,7 +96,7 @@
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">RC</div>
         <div class="flex items-center gap-2 flex-wrap min-w-0">
           <h1 class="text-sm font-bold tracking-tight">ROAST COCKPIT</h1>
-          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2.4</span>
+          <span id="appVersionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">오즈터크 5kg · v3.2.5</span>
           <span id="modePill" class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-bold transition">
             <span id="modeDot" class="w-2.5 h-2.5 rounded-full" style="background: var(--muted-foreground);"></span>
             <span id="modeText">대기 (OFF)</span>
@@ -251,6 +251,7 @@
             <button data-event="SC" class="ev-btn py-1.5 px-2.5 rounded-lg font-semibold text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition">4 · 2차 크랙</button>
             <button id="btnUndo5s" class="py-1.5 px-2 rounded-lg text-[11px] border border-[var(--border)] hover:bg-[var(--secondary)] transition" title="직전 이벤트 -5초 보정">-5s (Z)</button>
             <button id="btnUndoLastEvent" type="button" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold border border-[var(--error)]/60 text-[var(--error)] hover:bg-[var(--secondary)] transition" title="방금 찍었거나 바꾼 마킹 기록을 1단계 되돌리기/취소합니다">↩ 직전 취소</button>
+            <button id="btnManageEvents" type="button" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold border border-[var(--primary)]/60 text-[var(--primary)] hover:bg-[var(--secondary)] transition" title="이전 마킹을 찾아서 삭제하거나 다른 마킹 종류/시점으로 변경합니다">📋 마킹 관리</button>
             <button id="btnSimHopperDrop" class="py-1.5 px-2 rounded-lg text-[11px] border border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)] transition ml-auto" title="시뮬레이터/Mock에서 생두 투하 급강하 테스트">호퍼 투하(테스트)</button>
           </div>
         </div>
@@ -1310,6 +1311,24 @@
           <div id="editEvSnapPreview" class="font-mono text-[11px] text-[var(--muted-foreground)] tabular-nums">예상 스냅샷: -</div>
         </div>
         <label class="block space-y-1">
+          <span class="text-[11px] text-[var(--muted-foreground)] font-medium block">마킹 종류 (다른 마킹으로 변경 가능)</span>
+          <select id="editEvType" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-semibold">
+            <option value="CHARGE">투입 (CHARGE)</option>
+            <option value="TP">터닝포인트 (TP)</option>
+            <option value="PEAK_ROR">최대 RoR (PEAK_ROR)</option>
+            <option value="DE">드라이엔드 / 옐로우 (DE)</option>
+            <option value="FC">1차 크랙 (FC)</option>
+            <option value="FCE">1차 크랙 끝 (FCE)</option>
+            <option value="MARK200">200°C 체크 (MARK200)</option>
+            <option value="SC">2차 크랙 (SC)</option>
+            <option value="GAS_OFF">가스 OFF (GAS_OFF)</option>
+            <option value="GAS">가스 조절 (GAS)</option>
+            <option value="DAMPER">댐퍼 조절 (DAMPER)</option>
+            <option value="DROP">배출 (DROP)</option>
+            <option value="NOTE">메모 / 기타 (NOTE)</option>
+          </select>
+        </label>
+        <label class="block space-y-1">
           <span class="text-[11px] text-[var(--muted-foreground)] font-medium block">마킹 내용 (라벨)</span>
           <input id="editEvLabel" type="text" class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
         </label>
@@ -1330,6 +1349,33 @@
           <button id="btnCancelEditEv" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">취소</button>
           <button id="btnSaveEditEv" type="button" class="text-xs font-bold px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">저장</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Marker Manager Modal (Find, Change Type/Time, Move, Delete Any Earlier Marking) -->
+  <div id="eventManagerModal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-2xl p-4 space-y-3 text-xs">
+      <div class="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold">마킹 전체 관리 (이전 마킹 찾기 · 변경 · 취소)</h3>
+          <p id="evMgrSubtitle" class="text-[11px] text-[var(--muted-foreground)] mt-0.5">원하는 지점을 찾아 삭제하거나 다른 마킹 종류·시점으로 바꿀 수 있습니다.</p>
+        </div>
+        <button id="btnCloseEvMgr" type="button" class="text-sm px-2 py-0.5 rounded hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">×</button>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <input id="inputEvMgrSearch" type="text" placeholder="시점(05:30), 종류(DE/1C/GAS), 라벨 검색..." class="flex-1 min-w-[180px] text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        <select id="selectEvMgrFilter" class="text-xs px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <option value="ALL">전체 종류</option>
+          <option value="MILESTONE">핵심 마일스톤 (투입/TP/DE/1C/2C/배출)</option>
+          <option value="CONTROL">화력 · 댐퍼 조절</option>
+          <option value="NOTE">메모 / 기타</option>
+        </select>
+      </div>
+      <div id="evMgrList" class="max-h-80 overflow-y-auto divide-y divide-[var(--border)] border border-[var(--border)] rounded-lg bg-[var(--background)]"></div>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+        <button id="btnEvMgrUndo" type="button" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--error)]/60 text-[var(--error)] hover:bg-[var(--secondary)] font-semibold">↩ 직전 취소</button>
+        <button id="btnEvMgrDone" type="button" class="text-xs font-bold px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">닫기</button>
       </div>
     </div>
   </div>
@@ -5588,6 +5634,94 @@
       previewEl.textContent = `예상 스냅샷: ${fmtMMSS(clamped)}${clampHint} · BT ${ip.bt.toFixed(1)}°C · ET ${ip.et.toFixed(1)}°C · Δ${(ip.ror || 0).toFixed(1)}`;
     }
 
+    let evMgrScope = "live";
+
+    function evTypeColor(t) {
+      if (t === "CHARGE" || t === "FC" || t === "FCE") return "var(--chart-1)";
+      if (t === "TP" || t === "DAMPER") return "var(--chart-2)";
+      if (t === "PEAK_ROR") return "#0891b2";
+      if (t === "DE" || t === "GAS") return "var(--chart-3)";
+      if (t === "MARK200") return "#9333ea";
+      if (t === "DROP") return "var(--success)";
+      if (t === "SC" || t === "GAS_OFF") return "var(--error)";
+      return "var(--primary)";
+    }
+
+    function openEventManagerModal(scope = "live") {
+      evMgrScope = scope;
+      const searchEl = document.getElementById("inputEvMgrSearch");
+      const filterEl = document.getElementById("selectEvMgrFilter");
+      if (searchEl) searchEl.value = "";
+      if (filterEl) filterEl.value = "ALL";
+      document.getElementById("eventManagerModal")?.classList.remove("hidden");
+      renderEventManagerList();
+    }
+
+    function closeEventManagerModal() {
+      document.getElementById("eventManagerModal")?.classList.add("hidden");
+    }
+
+    function renderEventManagerList() {
+      const listEl = document.getElementById("evMgrList");
+      const subEl = document.getElementById("evMgrSubtitle");
+      if (!listEl) return;
+      const ctx = getTargetCtx(evMgrScope);
+      if (!ctx || !ctx.events.length) {
+        if (subEl) subEl.textContent = "기록된 마킹이 없습니다.";
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-[var(--muted-foreground)]">아직 기록된 마킹이 없습니다.</div>`;
+        return;
+      }
+      ensureEventIds(ctx.events);
+      const q = (document.getElementById("inputEvMgrSearch")?.value || "").trim().toLowerCase();
+      const filter = document.getElementById("selectEvMgrFilter")?.value || "ALL";
+      const controlSet = new Set(["GAS", "GAS_OFF", "DAMPER"]);
+      const sorted = ctx.events.slice().sort((a, b) => a.t - b.t);
+      const filtered = sorted.filter(ev => {
+        if (filter === "MILESTONE" && !SINGLE_MILESTONE_TYPES.has(ev.type)) return false;
+        if (filter === "CONTROL" && !controlSet.has(ev.type)) return false;
+        if (filter === "NOTE" && ev.type !== "NOTE") return false;
+        if (q) {
+          const hay = `${fmtMMSS(ev.t)} ${ev.type} ${ev.label || ""} ${ev.gasLabel || ""} ${ev.damperLabel || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      if (subEl) {
+        subEl.textContent = `총 ${ctx.events.length}건 중 ${filtered.length}건 표시 · 원하는 지점을 클릭해 종류/시점 변경 또는 삭제하세요.`;
+      }
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-[var(--muted-foreground)]">조건에 맞는 마킹이 없습니다.</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map(ev => {
+        const snap = resolveEventSnap(ev, ctx.points);
+        const col = evTypeColor(ev.type);
+        const meta = [];
+        if (snap.bt != null) meta.push(`BT ${snap.bt}°`);
+        if (snap.et != null) meta.push(`ET ${snap.et}°`);
+        if (snap.ror != null) meta.push(`Δ${snap.ror}`);
+        if (snap.gas != null) meta.push(`G ${snap.gasShort || snap.gas}`);
+        if (snap.damper != null) meta.push(`D ${snap.damperShort || snap.damper}`);
+        return `
+          <div class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-[var(--secondary)]/50 transition" style="border-left: 3px solid ${col}">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background: ${col}"></span>
+                <span class="font-mono font-bold tabular-nums">${fmtMMSS(ev.t)}</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]">${escHtml(ev.type)}</span>
+                <span class="font-semibold truncate">${escHtml(ev.label || "")}</span>
+              </div>
+              <div class="text-[11px] font-mono text-[var(--muted-foreground)] tabular-nums mt-0.5 pl-3.5">${escHtml(meta.join(" · "))}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-mgr-edit="${escHtml(ev.id)}" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-semibold">✏️ 변경/수정</button>
+              <button type="button" data-mgr-move="${escHtml(ev.id)}" class="px-2 py-1 rounded border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] font-semibold">📍 이동</button>
+              <button type="button" data-mgr-del="${escHtml(ev.id)}" class="px-2 py-1 rounded border border-[var(--error)]/60 text-[var(--error)] hover:bg-[var(--secondary)] font-semibold">삭제</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
     function openEventEditModal(scope, eventId) {
       const ctx = getTargetCtx(scope);
       if (!ctx) return;
@@ -5598,6 +5732,18 @@
 
       document.getElementById("editEvModalTitle").textContent = `마킹 포인트 수정 · ${ev.type}`;
       document.getElementById("editEvTime").value = fmtMMSS(ev.t);
+      const typeSel = document.getElementById("editEvType");
+      if (typeSel) {
+        const hasOpt = Array.from(typeSel.options).some(o => o.value === ev.type);
+        if (!hasOpt && ev.type) {
+          const opt = document.createElement("option");
+          opt.value = ev.type;
+          opt.textContent = ev.type;
+          typeSel.appendChild(opt);
+        }
+        typeSel.value = ev.type || "NOTE";
+        typeSel.dataset.prevType = typeSel.value;
+      }
       document.getElementById("editEvLabel").value = ev.label || "";
       document.getElementById("editEvGas").value = ev.gasLabel || (ev.gas != null ? `${ev.gas}%` : "");
       document.getElementById("editEvDamper").value = ev.damperLabel || (ev.damper != null ? `${ev.damper}%` : "");
@@ -5635,11 +5781,27 @@
         showToast("시점 형식이 올바르지 않습니다. (예: 07:18 또는 438)");
         return;
       }
+      const prevType = ev.type;
+      const prevLabel = ev.label;
+      const typeSel = document.getElementById("editEvType");
+      const newType = (typeSel && typeSel.value) ? typeSel.value : ev.type;
+
       if (scope === "live") pushLiveEventUndo(`${ev.label} 수정`);
-      const newLabel = document.getElementById("editEvLabel").value.trim() || defaultLabelForEvType(ev.type);
+
+      const newLabel = document.getElementById("editEvLabel").value.trim() || defaultLabelForEvType(newType);
       const gasStr = document.getElementById("editEvGas").value.trim();
       const damperStr = document.getElementById("editEvDamper").value.trim();
 
+      let replacedMsg = "";
+      if (newType !== prevType && SINGLE_MILESTONE_TYPES.has(newType)) {
+        const dups = ctx.events.filter(x => x.id !== ev.id && x.type === newType);
+        if (dups.length) {
+          ctx.events = ctx.events.filter(x => x.id === ev.id || x.type !== newType);
+          replacedMsg = ` · 기존 ${newType} 교체`;
+        }
+      }
+
+      ev.type = newType;
       recomputeEventAtTime(ev, ctx.points, newSec);
       ev.label = newLabel;
       ev.createdAt = Date.now();
@@ -5663,7 +5825,11 @@
       }
 
       closeEventEditModal();
-      commitScopeChanges(scope, `✅ [${ev.label}] 수정 완료 → ${fmtMMSS(ev.t)} (BT ${ev.bt ?? "-"}°C · Δ${ev.ror ?? "-"})`);
+      const typeChangedHint = newType !== prevType ? ` (${prevType}→${newType}${replacedMsg})` : "";
+      commitScopeChanges(scope, `✅ [${ev.label || prevLabel}] 수정 완료${typeChangedHint} → ${fmtMMSS(ev.t)} (BT ${ev.bt ?? "-"}°C · Δ${ev.ror ?? "-"})`);
+      if (!document.getElementById("eventManagerModal")?.classList.contains("hidden")) {
+        renderEventManagerList();
+      }
     }
 
     function deleteEventEditModal() {
@@ -5671,6 +5837,9 @@
       const { scope, eventId } = editingEvCtx;
       closeEventEditModal();
       deleteEventById(scope, eventId);
+      if (!document.getElementById("eventManagerModal")?.classList.contains("hidden")) {
+        renderEventManagerList();
+      }
     }
 
     function renderMilestoneBoard(milestonePred = null) {
@@ -7530,6 +7699,57 @@
       commitScopeChanges("live", `${last.label} -5초 보정 (${fmtMMSS(last.t)} · ${last.bt}°C · Δ${last.ror})`);
     });
     document.getElementById("btnUndoLastEvent")?.addEventListener("click", undoLastLiveEvent);
+    document.getElementById("btnManageEvents")?.addEventListener("click", () => openEventManagerModal("live"));
+    document.getElementById("btnCloseEvMgr")?.addEventListener("click", closeEventManagerModal);
+    document.getElementById("btnEvMgrDone")?.addEventListener("click", closeEventManagerModal);
+    document.getElementById("eventManagerModal")?.addEventListener("click", e => {
+      if (e.target && e.target.id === "eventManagerModal") closeEventManagerModal();
+    });
+    document.getElementById("inputEvMgrSearch")?.addEventListener("input", renderEventManagerList);
+    document.getElementById("selectEvMgrFilter")?.addEventListener("change", renderEventManagerList);
+    document.getElementById("btnEvMgrUndo")?.addEventListener("click", () => {
+      if (evMgrScope === "live") {
+        undoLastLiveEvent();
+        renderEventManagerList();
+      } else {
+        showToast("저장된 배치에서는 각 행의 수정/삭제를 사용해 주세요.");
+      }
+    });
+    document.getElementById("editEvType")?.addEventListener("change", e => {
+      const sel = e.target;
+      const newType = sel.value;
+      const prevType = sel.dataset.prevType || "";
+      const labelEl = document.getElementById("editEvLabel");
+      const titleEl = document.getElementById("editEvModalTitle");
+      if (titleEl) titleEl.textContent = `마킹 포인트 수정 · ${newType}`;
+      if (labelEl) {
+        const cur = labelEl.value.trim();
+        const prevDefault = prevType ? defaultLabelForEvType(prevType) : "";
+        if (!cur || cur === prevDefault) {
+          labelEl.value = defaultLabelForEvType(newType);
+        }
+      }
+      sel.dataset.prevType = newType;
+    });
+    document.getElementById("evMgrList")?.addEventListener("click", e => {
+      const editBtn = e.target.closest("[data-mgr-edit]");
+      if (editBtn) {
+        openEventEditModal(evMgrScope, editBtn.dataset.mgrEdit);
+        return;
+      }
+      const moveBtn = e.target.closest("[data-mgr-move]");
+      if (moveBtn) {
+        const evId = moveBtn.dataset.mgrMove;
+        closeEventManagerModal();
+        startMarkerPick({ scope: evMgrScope, mode: "move", eventId: evId });
+        return;
+      }
+      const delBtn = e.target.closest("[data-mgr-del]");
+      if (delBtn) {
+        deleteEventById(evMgrScope, delBtn.dataset.mgrDel);
+        renderEventManagerList();
+      }
+    });
 
     document.querySelectorAll(".speed-btn").forEach(btn => {
       btn.addEventListener("click", () => {
